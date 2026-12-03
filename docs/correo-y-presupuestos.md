@@ -68,16 +68,11 @@ npm test
 npm run test:backend
 node --test tests/consultas.test.js
 npm run test:gestion
-npm run test:frontend
 ```
 
 Las pruebas de gestion usan una base de datos temporal, una carpeta temporal para los PDF y un SMTP local que captura los correos en memoria. No envian correos a nadie ni modifican los datos de la base del proyecto.
 
 El 25/11/2026 pasaron las 39 pruebas de cálculo, solicitudes, consultas y gestión sobre el código preparado para subir.
-
-El 03/12/2026 volvieron a pasar esas 39 pruebas con el código unido a la versión principal. También pasaron 12 pruebas de los scripts de las pantallas: filtros, estados, envío, PDF y errores. Estas últimas ejecutan el código de las pantallas con respuestas controladas, sin abrir un navegador.
-
-También se completaron ocho comprobaciones del recorrido con las funciones reales de `solicitud.js` y el servidor: inicio de sesión, permisos, cálculo, solicitud, consulta del administrador, correo capturado, subida y descarga del mismo PDF y aceptación del cliente. Esta prueba usó un adaptador `fetch`; no comprueba Axios ni la presentación en el navegador. Las cinco páginas principales y sus 23 archivos de estilos y scripts se sirvieron correctamente. Los datos temporales se eliminaron al terminar.
 
 Comprueban el correo aceptado y rechazado, los permisos, los estados, el importe, el tipo de PDF y el límite de tamaño. También comprueban que dos peticiones simultáneas no crean dos presupuestos y que un fallo de guardado no deja un archivo nuevo suelto, incluso si falla la operación de deshacer los cambios.
 
@@ -87,8 +82,6 @@ La prueba de conservación cierra el servidor de prueba y abre un proceso nuevo 
 
 El envío necesita la configuración SMTP y el servicio de correo. La subida necesita Multer y una carpeta privada para guardar los PDF. Las rutas de gestión se protegen con el rol `admin`.
 
-La ruta 21 corresponde a BE 05 (issue 30), el servicio de correo a BE 06 (issue 31) y las cuatro rutas del administrador a BE 07 (issue 32).
+El backend se unió a `main` el 03/12/2026 y pasó sus 39 pruebas. La ruta 21 corresponde a BE 05 (issue 30), el servicio de correo a BE 06 (issue 31) y las cuatro rutas del administrador a BE 07 (issue 32).
 
-El panel consulta las solicitudes reales del servidor y usa las rutas de envío y subida del presupuesto. Para usarlo fuera de las pruebas hay que configurar el correo del entorno y comprobar la conservación de los PDF en el despliegue.
-
-La comprobación visual en el navegador sigue pendiente: la herramienta de revisión no pudo arrancar porque el chat conservaba una carpeta de trabajo antigua.
+Los archivos del frontend se conservan como estaban. Queda que su equipo conecte las pantallas con estas rutas, configurar el correo del entorno y comprobar el recorrido completo.

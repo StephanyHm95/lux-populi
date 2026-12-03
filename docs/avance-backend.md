@@ -74,8 +74,8 @@ Remove-Item Env:PRUEBA_PVGIS_REAL
 
 ## Correo y presupuestos
 
-El correo de las visitas (BE 06) se subió el 23/11/2026 en el commit `d1dc653`. Esta versión reúne ese servicio con las rutas de gestión y las pantallas del administrador. Lo hecho y lo probado está en [servicio-correo.md](servicio-correo.md).
+El correo de las visitas (BE 06) se subió el 23/11/2026 en el commit `d1dc653` y se unió a `main` el 03/12/2026. Lo hecho y lo probado está en [servicio-correo.md](servicio-correo.md).
 
 Las rutas 21 a 23 se subieron el 24/11/2026 en el commit `f5bbde8`. Este cambio añade las rutas 24 y 25, sus pruebas y el guardado de los PDF al reiniciar la web. Los pasos para configurarlas y probarlas están en [correo-y-presupuestos.md](correo-y-presupuestos.md).
 
-Para usar el correo fuera de las pruebas hay que configurar los datos del proveedor en `.env`. Al desplegar también hay que comprobar que el volumen de Docker conserva los PDF.
+El backend está unido a `main` y sus 39 pruebas pasaron el 03/12/2026. Queda configurar el correo de la web y que el equipo del frontend conecte las pantallas que aún usan datos de ejemplo. Los archivos del frontend se conservan como estaban.

@@ -1,6 +1,6 @@
 # BE 06 · Correo de las visitas
 
-Actualizado el 03/12/2026.
+Actualizado el 25/11/2026.
 
 `backend/servicios/email.js` envía al instalador los datos del cliente, la dirección, el horario de visita y el cálculo de la instalación. Las respuestas llegan al correo de la empresa.
 
@@ -33,4 +33,4 @@ El comando usa datos ficticios y no cambia `.env`. Esta vez no se repitió la pr
 
 ## Qué falta
 
-La ruta 24 llama a este servicio para enviar la solicitud al instalador desde el panel. Para enviar mensajes reales hay que configurar el correo de la web con los datos del proveedor elegido. Las pruebas usan un servidor local que captura los mensajes.
+La ruta 24 ya llama a este servicio para enviar la solicitud al instalador. El código se unió a `main` el 03/12/2026. Falta configurar el correo de la web y comprobarlo desde las pantallas cuando el equipo del frontend las conecte.

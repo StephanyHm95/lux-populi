@@ -24,9 +24,5 @@ function formatearFranja(franja) {
         })
         .replace(",", "");
 
-    // El listado de solicitudes solo incluye la hora de inicio; el detalle incluye ambas.
-    const horario = franja.horaFin
-        ? `${franja.horaInicio}–${franja.horaFin}`
-        : franja.horaInicio;
-    return `${fecha.charAt(0).toUpperCase()}${fecha.slice(1)} · ${horario}`;
+    return `${fecha.charAt(0).toUpperCase()}${fecha.slice(1)} · ${franja.horaInicio}–${franja.horaFin}`;
 }
