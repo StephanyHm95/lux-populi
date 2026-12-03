@@ -19,6 +19,7 @@ const app = Vue.createApp({
             cargandoLista: false,
             idCargaLista: 0,
             cargandoDetalle: false,
+            idCargaDetalle: 0,
             errorGeneral: "",
             mensajeExito: "",
             estados: estadosSolicitudAdmin,
@@ -147,6 +148,9 @@ const app = Vue.createApp({
         async cargarSolicitudes(cerrarDetalle = false) {
             const idCarga = ++this.idCargaLista;
             if (cerrarDetalle) {
+                // Una respuesta anterior no debe reabrir el detalle tras cambiar de filtro.
+                this.idCargaDetalle++;
+                this.cargandoDetalle = false;
                 this.detalle = null;
                 this.limpiarFormularioAccion();
             }
@@ -169,17 +173,18 @@ const app = Vue.createApp({
                         || !["casa", "edificio"].includes(solicitud.tipoInstalacion)
                         || typeof solicitud.fecha !== "string"
                         || typeof solicitud.horaInicio !== "string"
-                        || typeof solicitud.horaFin !== "string"
                         || !estadosSolicitudAdmin.includes(solicitud.estado)
                     ))
                 ) {
                     throw new Error("La respuesta de solicitudes no tiene el formato esperado.");
                 }
                 this.solicitudes = solicitudes;
+                return true;
             } catch (error) {
                 if (idCarga !== this.idCargaLista) {
                     return;
                 }
+                this.solicitudes = [];
                 if (error.response?.status === 401) {
                     window.location.assign(enlacePagina("login"));
                     return;
@@ -187,6 +192,7 @@ const app = Vue.createApp({
                 this.errorGeneral = error.response?.data?.error
                     || error.message
                     || "No se pudieron cargar las solicitudes. Inténtalo de nuevo.";
+                return false;
             } finally {
                 if (idCarga === this.idCargaLista) {
                     this.cargandoLista = false;
@@ -197,6 +203,9 @@ const app = Vue.createApp({
             return this.cargarSolicitudes(true);
         },
         actualizarFiltro(campo, evento) {
+            if (this.accionEnCurso) {
+                return;
+            }
             if (campo === "estado") {
                 this.filtros.estado = evento.target.value;
             } else if (campo === "provincia") {
@@ -213,6 +222,7 @@ const app = Vue.createApp({
             this.errores = {};
         },
         async verSolicitud(id) {
+            const idCarga = ++this.idCargaDetalle;
             this.detalle = null;
             this.limpiarFormularioAccion();
             this.errorGeneral = "";
@@ -221,6 +231,9 @@ const app = Vue.createApp({
 
             try {
                 const detalle = await obtenerDetalleSolicitudGestion(id);
+                if (idCarga !== this.idCargaDetalle) {
+                    return false;
+                }
                 if (
                     !detalle
                     || !Number.isInteger(detalle.id)
@@ -242,7 +255,11 @@ const app = Vue.createApp({
                     throw new Error("El detalle de solicitud no tiene el formato esperado.");
                 }
                 this.detalle = detalle;
+                return true;
             } catch (error) {
+                if (idCarga !== this.idCargaDetalle) {
+                    return false;
+                }
                 if (error.response?.status === 401) {
                     window.location.assign(enlacePagina("login"));
                 } else {
@@ -250,8 +267,11 @@ const app = Vue.createApp({
                         || error.message
                         || "No se pudo consultar el detalle. Inténtalo de nuevo.";
                 }
+                return false;
             } finally {
-                this.cargandoDetalle = false;
+                if (idCarga === this.idCargaDetalle) {
+                    this.cargandoDetalle = false;
+                }
             }
         },
         limpiarError(campo) {
@@ -259,6 +279,10 @@ const app = Vue.createApp({
             this.errorGeneral = "";
         },
         aplicarErrorApi(error, mensajeAlternativo) {
+            if (error.response?.status === 401) {
+                window.location.assign(enlacePagina("login"));
+                return;
+            }
             const mensaje = error.response?.data?.error
                 || error.message
                 || mensajeAlternativo;
@@ -270,16 +294,16 @@ const app = Vue.createApp({
                 this.errorGeneral = mensaje;
             }
         },
-        async actualizarTrasAccion(mensaje) {
-            const solicitudId = this.detalle?.id;
-            if (solicitudId) {
-                await this.verSolicitud(solicitudId);
-            }
+        async actualizarTrasAccion(mensaje, solicitudId) {
+            await this.verSolicitud(solicitudId);
+            const errorDetalle = this.errorGeneral;
             await this.cargarSolicitudes();
+            // La operación ya se guardó aunque falle una de las consultas posteriores.
+            if (errorDetalle) this.errorGeneral = errorDetalle;
             this.mensajeExito = mensaje;
         },
         async enviarAlInstalador() {
-            if (this.accionEnCurso || !this.detalle) {
+            if (this.accionEnCurso || !this.detalle?.accionesPermitidas.includes("enviar")) {
                 return;
             }
 
@@ -291,15 +315,17 @@ const app = Vue.createApp({
             }
 
             this.errorGeneral = "";
+            this.mensajeExito = "";
             this.accionEnCurso = "enviar";
+            const solicitudId = this.detalle.id;
             try {
-                const respuesta = await enviarSolicitudAlInstalador(this.detalle.id, {
+                const respuesta = await enviarSolicitudAlInstalador(solicitudId, {
                     emailInstalador: email
                 });
                 if (!respuesta || respuesta.estado !== "enviada") {
                     throw new Error("La respuesta de envío no tiene el formato esperado.");
                 }
-                await this.actualizarTrasAccion("La solicitud se ha enviado al instalador.");
+                await this.actualizarTrasAccion("La solicitud se ha enviado al instalador.", solicitudId);
             } catch (error) {
                 this.aplicarErrorApi(error, "No se ha podido enviar el email. Inténtalo de nuevo.");
             } finally {
@@ -321,17 +347,18 @@ const app = Vue.createApp({
         },
         esArchivoPdf(archivo) {
             const extensionPdf = archivo.name.toLowerCase().endsWith(".pdf");
-            return archivo.type === "application/pdf" || (!archivo.type && extensionPdf);
+            return extensionPdf && (archivo.type === "application/pdf" || !archivo.type);
         },
         async subirPresupuesto() {
-            if (this.accionEnCurso || !this.detalle) {
+            if (this.accionEnCurso || !this.detalle?.accionesPermitidas.includes("subir_presupuesto")) {
                 return;
             }
 
             this.errores = {};
-            const importe = Number(this.formulario.importe);
-            if (!Number.isFinite(importe) || importe <= 0) {
-                this.errores.importe = "Introduce un importe mayor que 0.";
+            const textoImporte = String(this.formulario.importe).trim();
+            const importe = Number(textoImporte);
+            if (!/^\d+(\.\d{1,2})?$/.test(textoImporte) || !Number.isFinite(importe) || importe <= 0 || importe > 99999999.99) {
+                this.errores.importe = "Introduce un importe entre 0,01 y 99999999,99 €, con hasta dos decimales.";
             }
             if (!this.formulario.pdf) {
                 this.errores.pdf = "Selecciona el PDF del presupuesto.";
@@ -348,13 +375,18 @@ const app = Vue.createApp({
             }
 
             const datos = new FormData();
-            datos.append("importe", this.formulario.importe);
-            datos.append("pdf", this.formulario.pdf);
+            datos.append("importe", textoImporte);
+            // Algunos navegadores no indican el tipo del archivo seleccionado.
+            const archivo = this.formulario.pdf;
+            const pdf = archivo.type ? archivo : new Blob([archivo], { type: "application/pdf" });
+            datos.append("pdf", pdf, archivo.name);
             this.errorGeneral = "";
+            this.mensajeExito = "";
             this.accionEnCurso = "presupuesto";
+            const solicitudId = this.detalle.id;
 
             try {
-                const respuesta = await subirPresupuestoSolicitud(this.detalle.id, datos);
+                const respuesta = await subirPresupuestoSolicitud(solicitudId, datos);
                 if (!respuesta || respuesta.estado !== "presupuesto_enviado") {
                     throw new Error("La respuesta de subida del presupuesto no tiene el formato esperado.");
                 }
@@ -362,7 +394,7 @@ const app = Vue.createApp({
                 if (this.$refs.pdfInput) {
                     this.$refs.pdfInput.value = "";
                 }
-                await this.actualizarTrasAccion("El presupuesto se ha subido correctamente.");
+                await this.actualizarTrasAccion("El presupuesto se ha subido correctamente.", solicitudId);
             } catch (error) {
                 this.aplicarErrorApi(error, "No se pudo subir el presupuesto. Inténtalo de nuevo.");
             } finally {
@@ -372,17 +404,19 @@ const app = Vue.createApp({
         async cancelarSolicitud() {
             if (
                 this.accionEnCurso
-                || !this.detalle
+                || !this.detalle?.accionesPermitidas.includes("cancelar")
                 || !window.confirm("¿Seguro que quieres cancelar esta solicitud?")
             ) {
                 return;
             }
 
             this.errorGeneral = "";
+            this.mensajeExito = "";
             this.accionEnCurso = "cancelar";
+            const solicitudId = this.detalle.id;
             try {
-                await cancelarSolicitudApi(this.detalle.id);
-                await this.actualizarTrasAccion("La solicitud se ha cancelado.");
+                await cancelarSolicitudApi(solicitudId);
+                await this.actualizarTrasAccion("La solicitud se ha cancelado.", solicitudId);
             } catch (error) {
                 this.aplicarErrorApi(error, "No se pudo cancelar la solicitud. Inténtalo de nuevo.");
             } finally {
@@ -390,6 +424,9 @@ const app = Vue.createApp({
             }
         },
         async obtenerMensajeError(error, mensajeAlternativo) {
+            if (error.response?.status === 401) {
+                window.location.assign(enlacePagina("login"));
+            }
             const datos = error.response?.data;
             if (datos instanceof Blob) {
                 try {
@@ -402,22 +439,24 @@ const app = Vue.createApp({
             return datos?.error || error.message || mensajeAlternativo;
         },
         async descargarPresupuesto() {
-            if (this.accionEnCurso || !this.detalle) {
+            if (this.accionEnCurso || !this.detalle?.presupuesto) {
                 return;
             }
 
             this.errorGeneral = "";
+            this.mensajeExito = "";
             this.accionEnCurso = "descargar";
+            const solicitudId = this.detalle.id;
             try {
-                const archivo = await descargarPresupuestoApi(this.detalle.id);
-                if (!(archivo instanceof Blob)) {
+                const archivo = await descargarPresupuestoApi(solicitudId);
+                if (!(archivo instanceof Blob) || archivo.type.split(";")[0] !== "application/pdf") {
                     throw new Error("El archivo descargado no tiene el formato esperado.");
                 }
 
                 const url = URL.createObjectURL(archivo);
                 const enlace = document.createElement("a");
                 enlace.href = url;
-                enlace.download = `presupuesto-${this.detalle.id}.pdf`;
+                enlace.download = `presupuesto-${solicitudId}.pdf`;
                 document.body.appendChild(enlace);
                 enlace.click();
                 enlace.remove();

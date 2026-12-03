@@ -53,6 +53,7 @@
                   v-model="filtros.estado"
                   class="form-select"
                   name="estado"
+                  :disabled="!!accionEnCurso"
                   @change="actualizarFiltro('estado', $event)"
                 >
                   <option value="todos">Todos los estados</option>
@@ -66,6 +67,7 @@
                   v-model="filtros.provincia"
                   class="form-select"
                   name="provincia"
+                  :disabled="!!accionEnCurso"
                   @change="actualizarFiltro('provincia', $event)"
                 >
                   <option value="">Todas las provincias</option>
@@ -77,7 +79,7 @@
             </div>
 
             <p v-if="cargandoLista" class="lp-admin__notice" role="status" aria-live="polite">Cargando solicitudes…</p>
-            <p v-else-if="solicitudes.length === 0" class="lp-admin__notice" role="status" aria-live="polite">
+            <p v-else-if="!errorGeneral && solicitudes.length === 0" class="lp-admin__notice" role="status" aria-live="polite">
               No hay solicitudes que coincidan con estos filtros.
             </p>
             <div
@@ -113,7 +115,7 @@
                         class="btn btn-sm btn-outline-success"
                         type="button"
                         :aria-label="`Ver solicitud de ${solicitud.cliente}`"
-                        :disabled="cargandoDetalle"
+                        :disabled="cargandoDetalle || !!accionEnCurso"
                         @click="verSolicitud(solicitud.id)"
                       >Ver</button>
                     </td>
@@ -144,7 +146,7 @@
                     class="btn btn-sm btn-outline-success w-100 mt-3"
                     type="button"
                     :aria-label="`Ver solicitud de ${solicitud.cliente}`"
-                    :disabled="cargandoDetalle"
+                    :disabled="cargandoDetalle || !!accionEnCurso"
                     @click="verSolicitud(solicitud.id)"
                   >Ver solicitud</button>
                 </article>
@@ -246,7 +248,8 @@
                     type="number"
                     name="importe"
                     min="0.01"
-                    step="any"
+                    max="99999999.99"
+                    step="0.01"
                     required
                     :aria-describedby="errores.importe ? 'errorImporte' : null"
                     @input="limpiarError('importe')"

@@ -216,6 +216,9 @@ const app = Vue.createApp({
             this.errorGeneral = "";
         },
         async obtenerMensajeError(error, mensajeAlternativo) {
+            if (error.response?.status === 401) {
+                window.location.assign(enlacePagina("login"));
+            }
             const datos = error.response?.data;
             if (datos instanceof Blob) {
                 // Axios recibe también los errores como Blob al descargar el PDF.
@@ -316,15 +319,16 @@ const app = Vue.createApp({
             }
         },
         async descargarPresupuesto() {
-            if (this.accionEnCurso || !this.solicitud) {
+            if (this.accionEnCurso || !this.solicitud?.presupuesto) {
                 return;
             }
 
             this.accionEnCurso = "descargar";
             this.errorGeneral = "";
+            const solicitudId = this.solicitud.id;
             try {
-                const archivo = await descargarPresupuestoApi(this.solicitud.id);
-                if (!(archivo instanceof Blob)) {
+                const archivo = await descargarPresupuestoApi(solicitudId);
+                if (!(archivo instanceof Blob) || archivo.type.split(";")[0] !== "application/pdf") {
                     throw new Error("El archivo descargado no tiene el formato esperado.");
                 }
 
@@ -332,7 +336,7 @@ const app = Vue.createApp({
                 const url = URL.createObjectURL(archivo);
                 const enlace = document.createElement("a");
                 enlace.href = url;
-                enlace.download = `presupuesto-${this.solicitud.id}.pdf`;
+                enlace.download = `presupuesto-${solicitudId}.pdf`;
                 document.body.appendChild(enlace);
                 enlace.click();
                 enlace.remove();

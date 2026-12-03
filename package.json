@@ -8,7 +8,8 @@
     "dev": "node --watch backend/server.js",
     "test": "node --test tests/calculo.test.js",
     "test:backend": "node --test tests/backend.test.js",
-    "test:gestion": "node --test tests/gestion.test.js"
+    "test:gestion": "node --test tests/gestion.test.js",
+    "test:frontend": "node --test tests/frontend-solicitudes.test.js"
   },
   "repository": {
     "type": "git",
