@@ -169,7 +169,6 @@ const app = Vue.createApp({
                         || !["casa", "edificio"].includes(solicitud.tipoInstalacion)
                         || typeof solicitud.fecha !== "string"
                         || typeof solicitud.horaInicio !== "string"
-                        || typeof solicitud.horaFin !== "string"
                         || !estadosSolicitudAdmin.includes(solicitud.estado)
                     ))
                 ) {

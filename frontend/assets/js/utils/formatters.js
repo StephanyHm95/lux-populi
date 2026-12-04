@@ -24,5 +24,8 @@ function formatearFranja(franja) {
         })
         .replace(",", "");
 
-    return `${fecha.charAt(0).toUpperCase()}${fecha.slice(1)} · ${franja.horaInicio}–${franja.horaFin}`;
+    const horas = franja.horaFin
+        ? `${franja.horaInicio}–${franja.horaFin}`
+        : franja.horaInicio;
+    return `${fecha.charAt(0).toUpperCase()}${fecha.slice(1)} · ${horas}`;
 }
