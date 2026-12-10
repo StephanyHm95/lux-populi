@@ -12,6 +12,7 @@ const accionesSolicitudAdmin = ["enviar", "cancelar", "subir_presupuesto"];
 const tamanoMaximoPdf = 5 * 1024 * 1024;
 
 const app = Vue.createApp({
+    /** @returns {Object} Estado de filtros, detalle y acciones administrativas. */
     data() {
         return {
             usuario: null,
@@ -39,6 +40,7 @@ const app = Vue.createApp({
         };
     },
     computed: {
+        /** @returns {Object[]} Datos de simulación preparados para mostrar. */
         datosSimulacion() {
             if (!this.detalle) {
                 return [];
@@ -71,6 +73,7 @@ const app = Vue.createApp({
             }));
         }
     },
+    /** Comprueba el rol y carga las solicitudes y provincias para el panel. */
     created() {
         this.inicializar();
     },
@@ -79,6 +82,11 @@ const app = Vue.createApp({
         formatearEuros,
         formatearNumero,
         formatearFranja,
+        /**
+         * Devuelve la etiqueta visible asociada a un estado de solicitud.
+         * @param {string} estado Estado de la solicitud.
+         * @returns {string} Etiqueta traducida o el valor original.
+         */
         etiquetaEstado(estado) {
             return {
                 solicitada: "Solicitada",
@@ -89,20 +97,41 @@ const app = Vue.createApp({
                 cancelada: "Cancelada"
             }[estado] || estado;
         },
+        /**
+         * Convierte el tipo de instalación en una etiqueta para el panel.
+         * @param {string} tipo Tipo de instalación.
+         * @returns {string} Etiqueta en español.
+         */
         etiquetaTipo(tipo) {
             return tipo === "edificio" ? "Edificio" : "Casa";
         },
+        /**
+         * Formatea una medida y añade su unidad, si el valor está definido.
+         * @param {number|null} valor Medida que se mostrará.
+         * @param {string} unidad Unidad de la medida.
+         * @returns {string|null} Medida formateada o `null`.
+         */
         formatearMedida(valor, unidad) {
             return valor === null || valor === undefined
                 ? null
                 : `${formatearNumero(valor)} ${unidad}`;
         },
+        /**
+         * Formatea un valor monetario o numérico de la simulación.
+         * @param {number|null} valor Valor que se mostrará.
+         * @param {string} tipo Formato que se aplicará.
+         * @returns {string|null} Valor formateado o `null`.
+         */
         formatearValor(valor, tipo) {
             if (valor === null || valor === undefined) {
                 return null;
             }
             return tipo === "euros" ? formatearEuros(valor) : formatearNumero(valor);
         },
+        /**
+         * Comprueba el rol de usuario y carga los datos iniciales del panel.
+         * @returns {Promise<void>}
+         */
         async inicializar() {
             try {
                 this.usuario = await obtenerUsuario();
@@ -144,6 +173,11 @@ const app = Vue.createApp({
                 this.cargando = false;
             }
         },
+        /**
+         * Carga la lista de solicitudes con los filtros actuales.
+         * @param {boolean} [cerrarDetalle=false] Si debe cerrar el detalle abierto.
+         * @returns {Promise<void>}
+         */
         async cargarSolicitudes(cerrarDetalle = false) {
             const idCarga = ++this.idCargaLista;
             if (cerrarDetalle) {
@@ -192,9 +226,19 @@ const app = Vue.createApp({
                 }
             }
         },
+        /**
+         * Aplica los filtros y cierra cualquier detalle abierto.
+         * @returns {Promise<void>}
+         */
         aplicarFiltros() {
             return this.cargarSolicitudes(true);
         },
+        /**
+         * Actualiza un filtro desde el evento de un control del panel.
+         * @param {string} campo Filtro que se modifica.
+         * @param {Event} evento Evento que contiene el nuevo valor.
+         * @returns {Promise<void>}
+         */
         actualizarFiltro(campo, evento) {
             if (campo === "estado") {
                 this.filtros.estado = evento.target.value;
@@ -203,6 +247,7 @@ const app = Vue.createApp({
             }
             return this.aplicarFiltros();
         },
+        /** Restablece los campos y errores del formulario de acciones. */
         limpiarFormularioAccion() {
             this.formulario = {
                 emailInstalador: "",
@@ -211,6 +256,11 @@ const app = Vue.createApp({
             };
             this.errores = {};
         },
+        /**
+         * Carga y valida el detalle administrativo de una solicitud.
+         * @param {number} id Identificador de la solicitud.
+         * @returns {Promise<void>}
+         */
         async verSolicitud(id) {
             this.detalle = null;
             this.limpiarFormularioAccion();
@@ -253,10 +303,21 @@ const app = Vue.createApp({
                 this.cargandoDetalle = false;
             }
         },
+        /**
+         * Limpia el error de un campo editado y el mensaje general.
+         * @param {string} campo Nombre del campo.
+         * @returns {void}
+         */
         limpiarError(campo) {
             delete this.errores[campo];
             this.errorGeneral = "";
         },
+        /**
+         * Asigna el error de API al campo correspondiente o al mensaje general.
+         * @param {Error} error Error devuelto por la API.
+         * @param {string} mensajeAlternativo Texto usado si la respuesta no aporta un error.
+         * @returns {void}
+         */
         aplicarErrorApi(error, mensajeAlternativo) {
             const mensaje = error.response?.data?.error
                 || error.message
@@ -269,6 +330,11 @@ const app = Vue.createApp({
                 this.errorGeneral = mensaje;
             }
         },
+        /**
+         * Recarga el detalle y la lista después de una acción administrativa.
+         * @param {string} mensaje Mensaje de éxito para mostrar.
+         * @returns {Promise<void>}
+         */
         async actualizarTrasAccion(mensaje) {
             const solicitudId = this.detalle?.id;
             if (solicitudId) {
@@ -277,6 +343,10 @@ const app = Vue.createApp({
             await this.cargarSolicitudes();
             this.mensajeExito = mensaje;
         },
+        /**
+         * Envía la solicitud al instalador mediante el servicio de correo.
+         * @returns {Promise<void>}
+         */
         async enviarAlInstalador() {
             if (this.accionEnCurso || !this.detalle) {
                 return;
@@ -305,6 +375,11 @@ const app = Vue.createApp({
                 this.accionEnCurso = "";
             }
         },
+        /**
+         * Actualiza el archivo seleccionado y valida tipo y tamaño del PDF.
+         * @param {Event} evento Evento de selección del archivo.
+         * @returns {void}
+         */
         seleccionarPdf(evento) {
             this.formulario.pdf = evento.target.files[0] || null;
             this.limpiarError("pdf");
@@ -318,10 +393,19 @@ const app = Vue.createApp({
                 this.errores.pdf = "El archivo no puede superar los 5 MB.";
             }
         },
+        /**
+         * Comprueba si un archivo parece ser un PDF según su tipo o extensión.
+         * @param {File} archivo Archivo seleccionado en el formulario.
+         * @returns {boolean} `true` si el archivo puede tratarse como PDF.
+         */
         esArchivoPdf(archivo) {
             const extensionPdf = archivo.name.toLowerCase().endsWith(".pdf");
             return archivo.type === "application/pdf" || (!archivo.type && extensionPdf);
         },
+        /**
+         * Valida y sube el presupuesto PDF de la solicitud seleccionada.
+         * @returns {Promise<void>}
+         */
         async subirPresupuesto() {
             if (this.accionEnCurso || !this.detalle) {
                 return;
@@ -368,6 +452,10 @@ const app = Vue.createApp({
                 this.accionEnCurso = "";
             }
         },
+        /**
+         * Cancela la solicitud seleccionada tras pedir confirmación.
+         * @returns {Promise<void>}
+         */
         async cancelarSolicitud() {
             if (
                 this.accionEnCurso
@@ -388,6 +476,12 @@ const app = Vue.createApp({
                 this.accionEnCurso = "";
             }
         },
+        /**
+         * Extrae el mensaje de error de una respuesta JSON o Blob de Axios.
+         * @param {Error} error Error de la petición.
+         * @param {string} mensajeAlternativo Texto usado si la respuesta no aporta un error.
+         * @returns {Promise<string>} Mensaje que se mostrará en el panel.
+         */
         async obtenerMensajeError(error, mensajeAlternativo) {
             const datos = error.response?.data;
             if (datos instanceof Blob) {
@@ -400,6 +494,10 @@ const app = Vue.createApp({
             }
             return datos?.error || error.message || mensajeAlternativo;
         },
+        /**
+         * Descarga el PDF asociado a la solicitud seleccionada.
+         * @returns {Promise<void>}
+         */
         async descargarPresupuesto() {
             if (this.accionEnCurso || !this.detalle) {
                 return;

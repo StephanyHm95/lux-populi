@@ -1,10 +1,15 @@
 console.log("Privacidad.js cargado correctamente.");
 // Instanciar Vue
 const app = Vue.createApp({
+    /** @returns {Object} Estado reactivo de la página de privacidad. */
     data() {
         return {};
     },
     methods: {
+        /**
+         * Regresa a la página anterior del mismo sitio o a la página de inicio.
+         * @returns {void}
+         */
         volverAtras() {
             const referrer = document.referrer;
             if (referrer && new URL(referrer).origin === window.location.origin) {

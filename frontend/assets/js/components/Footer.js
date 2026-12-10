@@ -2,8 +2,11 @@
 const FooterComponent = {
   // Expone funciones para que puedan utilizarse desde la plantilla de Vue.
   methods: {
-    // Se registra la función compartida que calcula la ruta correcta
-    // al enlace de privacidad desde páginas públicas o del panel.
+    /**
+     * Construye enlaces internos relativos a la ubicación actual.
+     * @param {string} nombrePagina Clave de página admitida por el mapa de rutas.
+     * @returns {string} Ruta relativa de destino.
+     */
     enlacePagina
   },
   // Plantilla HTML que Vue renderiza para mostrar el aviso y el enlace.

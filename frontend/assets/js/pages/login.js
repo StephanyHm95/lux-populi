@@ -1,6 +1,7 @@
 console.log("Login.js cargado correctamente.");
 
 const app = Vue.createApp({
+    /** @returns {Object} Estado del formulario de acceso y su navegación de retorno. */
     data() {
         return {
             // Datos enlazados con los campos del formulario mediante v-model.
@@ -19,8 +20,8 @@ const app = Vue.createApp({
         };
     },
     computed: {
-        // Construye el enlace de retorno al registro si los parámetros son válidos, 
-        // o devuelve null si no lo son.
+
+        /** @returns {string|null} Enlace al registro o `null` si los parámetros no son válidos. */
         enlaceRegistroRetorno() {
             if (
                 !Number.isInteger(this.simulacionIdRetorno)
@@ -39,7 +40,8 @@ const app = Vue.createApp({
         }
     },
 
-    // Lee los parámetros de la URL al cargar la página y los almacena en el estado del componente.
+    
+    /** Inicializa los parámetros opcionales de retorno desde la URL. */
     created() {
         const parametros = new URLSearchParams(window.location.search);
         const simulacionId = Number(parametros.get("simulacion"));
@@ -48,14 +50,22 @@ const app = Vue.createApp({
     },
     methods: {
         enlacePagina,
+        /**
+         * Elimina el error del campo modificado y el mensaje general anterior.
+         * @param {string} campo Nombre del campo que se está editando.
+         * @returns {void}
+         */
         limpiarError(campo) {
             // Limpia los mensajes cuando la persona vuelve a editar el formulario.
             delete this.errores[campo];
             this.errorGeneral = "";
         },
 
-        // Valida el formulario de inicio de sesión antes de enviarlo al servidor.
-        // Devuelve true si es válido, false si hay errores.
+     
+        /**
+         * Valida las credenciales antes de realizar la petición.
+         * @returns {boolean} `true` si no hay errores de validación.
+         */
         validarFormulario() {
             this.errores = {};
             this.errorGeneral = "";
@@ -70,7 +80,12 @@ const app = Vue.createApp({
             return Object.keys(this.errores).length === 0;
         },
 
-        // Convierte un error recibido durante el inicio de sesión en un mensaje que la página pueda mostrar.
+       
+        /**
+         * Asigna el error de la API al campo correspondiente o al mensaje general.
+         * @param {Error} error Error recibido durante la petición.
+         * @returns {void}
+         */
         aplicarErrorApi(error) {
             const mensaje = error.response?.data?.error
                 || error.message
@@ -84,7 +99,11 @@ const app = Vue.createApp({
             }
         },
 
-        // Envía el formulario de inicio de sesión al servidor y maneja la respuesta.
+        
+        /**
+         * Autentica al usuario y redirige según su rol y los parámetros de retorno.
+         * @returns {Promise<void>}
+         */
         async enviarLogin() {
             // Evita enviar el formulario si ya se está enviando o si no es válido.
             if (this.enviando || !this.validarFormulario()) {

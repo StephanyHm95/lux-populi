@@ -1,6 +1,7 @@
 // Componente para el encabezado de la aplicación
 const HeaderComponent = {
   // Estado reactivo que controla la sesión y la interacción con el menú.
+  /** @returns {Object} Estado inicial de la cabecera. */
   data() {
     return {
       usuario: null,
@@ -12,21 +13,26 @@ const HeaderComponent = {
   },
   // Valores derivados del usuario autenticado, simplifica la plantilla.
   computed: {
+    /** @returns {boolean} Si la sesión pertenece a un cliente. */
     esCliente() {
       return this.usuario?.rol === "cliente";
     },
+    /** @returns {boolean} Si la sesión pertenece a un administrador. */
     esAdmin() {
       return this.usuario?.rol === "admin";
     },
+    /** @returns {string} Saludo para el usuario autenticado o cadena vacía. */
     saludo() {
       return this.usuario ? `Hola, ${this.usuario.nombre}` : "";
     }
   },
-  // Comprueba la sesión al crear la cabecera para mostrar la navegación adecuada.
+  
+  /** Registra el evento de autenticación y consulta la sesión al montar el componente. */
   created() {
     window.addEventListener("lux-populi:usuario-autenticado", this.actualizarUsuario);
     this.cargarUsuario();
   },
+  /** Elimina el listener global cuando se desmonta la cabecera. */
   beforeUnmount() {
     window.removeEventListener("lux-populi:usuario-autenticado", this.actualizarUsuario);
   },
@@ -34,7 +40,11 @@ const HeaderComponent = {
     // Hace disponible la función compartida de rutas en la plantilla.
     enlacePagina,
 
-    // Actualiza la cabecera cuando el registro inicia una sesión sin recargar la página.
+    /**
+     * Actualiza el usuario a partir del evento de autenticación de la aplicación.
+     * @param {CustomEvent} evento Evento que contiene el usuario en `detail`.
+     * @returns {void}
+     */
     actualizarUsuario(evento) {
       const usuario = evento.detail;
       if (
@@ -52,7 +62,10 @@ const HeaderComponent = {
       this.cargando = false;
     },
 
-    // Consulta quién inició sesión y valida la estructura de la respuesta.
+    /**
+     * Carga la sesión y actualiza el estado de autenticación de la cabecera.
+     * @returns {Promise<void>}
+     */
     async cargarUsuario() {
       try {
         const usuario = await obtenerUsuario();
@@ -80,7 +93,11 @@ const HeaderComponent = {
         this.cargando = false;
       }
     },
-    // Cierra la sesión y actualiza la cabecera sin recargar la página.
+
+    /**
+     * Cierra la sesión actual y redirige a la página de inicio.
+     * @returns {Promise<void>}
+     */
     async cerrarSesion() {
       this.saliendo = true;
       this.errorSesion = "";

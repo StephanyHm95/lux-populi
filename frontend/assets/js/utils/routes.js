@@ -1,17 +1,10 @@
-/*
- * Genera enlaces internos de Lux Populi.
- *
- * La aplicación tiene páginas públicas (pages/)
- * y páginas de administración (pages/panel/).
- *
- * Esta función calcula automáticamente la ruta
- * relativa correcta según la página actual.
- *
- * Si cambia la estructura de carpetas, las rutas
- * de la aplicación se actualizan modificando solo
- * este archivo.
+/**
+ * Construye un enlace relativo a una página de la aplicación.
+ * Ajusta la ruta cuando la página actual está dentro del panel.
+ * @param {string} nombrePagina Clave de página admitida por el mapa de rutas.
+ * @returns {string} Ruta relativa a la página solicitada.
+ * @throws {Error} Si la clave no existe en el mapa de rutas.
  */
-
 function enlacePagina(nombrePagina) {
   const paginas = {
     inicio: "index.html",

@@ -10,6 +10,7 @@ const estadosSolicitud = [
 ];
 
 const app = Vue.createApp({
+    /** @returns {Object} Estado de sesión, solicitud y acciones del cliente. */
     data() {
         return {
             // Datos cargados de la sesión y de la solicitud del cliente.
@@ -36,12 +37,15 @@ const app = Vue.createApp({
     },
     computed: {
         // Ajusta las etiquetas de simulación al tipo de instalación.
+        /** @returns {boolean} Si la simulación actual corresponde a un edificio. */
         esEdificio() {
             return this.simulacionActual?.tipoInstalacion === "edificio";
         },
+        /** @returns {Object|null} Simulación de la solicitud o simulación recuperada del registro. */
         simulacionActual() {
             return this.solicitud?.simulacion || this.simulacionSinSolicitud;
         },
+        /** @returns {string} Enlace para continuar la solicitud o volver a la calculadora. */
         enlaceConsultarHuecos() {
             if (!this.simulacionIdSinSolicitud || !this.codigoPostalSinSolicitud) {
                 return enlacePagina("calculadora");
@@ -53,7 +57,8 @@ const app = Vue.createApp({
             });
             return `${enlacePagina("registro")}?${parametros}`;
         },
-        // Convierte el estado recibido del servidor en pasos para la línea de seguimiento.
+        
+        /** @returns {Object[]} Pasos y estados de la línea de seguimiento. */
         pasosSeguimiento() {
             if (!this.solicitud || this.solicitud.estado === "cancelada") {
                 return [];
@@ -84,6 +89,7 @@ const app = Vue.createApp({
             }));
         }
     },
+    /** Comprueba los permisos y carga la solicitud al montar la página. */
     created() {
         // Comprueba permisos y carga la solicitud al montar la página.
         this.inicializar();
@@ -93,6 +99,10 @@ const app = Vue.createApp({
         formatearFranja,
         formatearEuros,
         formatearNumero,
+        /**
+         * Inicializa los datos de URL y sesión y consulta la solicitud del cliente.
+         * @returns {Promise<void>}
+         */
         async inicializar() {
             try {
                 const parametros = new URLSearchParams(window.location.search);
@@ -141,6 +151,11 @@ const app = Vue.createApp({
                 this.cargando = false;
             }
         },
+        /**
+         * Comprueba que la respuesta del backend respeta el contrato de solicitud.
+         * @param {Object} solicitud Respuesta que se desea validar.
+         * @returns {boolean} `true` si la solicitud tiene los campos requeridos.
+         */
         validarSolicitud(solicitud) {
             // Evita renderizar datos incompletos o incompatibles con el contrato API.
             return solicitud
@@ -161,6 +176,10 @@ const app = Vue.createApp({
                 && ["inclinado", "plano"].includes(solicitud.simulacion.tipoTejado)
                 && (solicitud.presupuesto === null || typeof solicitud.presupuesto === "object");
         },
+        /**
+         * Consulta la solicitud del cliente y gestiona el caso en que aún no exista.
+         * @returns {Promise<void>}
+         */
         async cargarSolicitud() {
             this.errorGeneral = "";
             this.sinSolicitud = false;
@@ -183,6 +202,10 @@ const app = Vue.createApp({
                 }
             }
         },
+        /**
+         * Abre el formulario de cambio de franja y carga las alternativas disponibles.
+         * @returns {Promise<void>}
+         */
         async abrirModificacion() {
             this.errorGeneral = "";
             this.errores = {};
@@ -192,6 +215,10 @@ const app = Vue.createApp({
             // La provincia se deriva del código postal, como requiere la ruta 12.
             await this.cargarFranjas();
         },
+        /**
+         * Consulta franjas libres para el código postal de la solicitud.
+         * @returns {Promise<void>}
+         */
         async cargarFranjas() {
             if (!this.solicitud) {
                 return;
@@ -211,10 +238,21 @@ const app = Vue.createApp({
                 this.cargandoFranjas = false;
             }
         },
+        /**
+         * Limpia el error de un campo editado y el mensaje general.
+         * @param {string} campo Nombre del campo.
+         * @returns {void}
+         */
         limpiarError(campo) {
             delete this.errores[campo];
             this.errorGeneral = "";
         },
+        /**
+         * Extrae el mensaje de error de una respuesta JSON o Blob de Axios.
+         * @param {Error} error Error de la petición.
+         * @param {string} mensajeAlternativo Texto usado si la respuesta no aporta un error.
+         * @returns {Promise<string>} Mensaje que se mostrará en la página.
+         */
         async obtenerMensajeError(error, mensajeAlternativo) {
             const datos = error.response?.data;
             if (datos instanceof Blob) {
@@ -229,6 +267,10 @@ const app = Vue.createApp({
 
             return datos?.error || error.message || mensajeAlternativo;
         },
+        /**
+         * Actualiza la franja de visita y vuelve a cargar la solicitud.
+         * @returns {Promise<void>}
+         */
         async modificarFranja() {
             if (this.accionEnCurso || !this.franjaSeleccionada) {
                 if (!this.franjaSeleccionada) {
@@ -266,6 +308,10 @@ const app = Vue.createApp({
                 this.accionEnCurso = "";
             }
         },
+        /**
+         * Cancela la solicitud tras una confirmación explícita.
+         * @returns {Promise<void>}
+         */
         async cancelarSolicitud() {
             if (
                 this.accionEnCurso
@@ -292,6 +338,11 @@ const app = Vue.createApp({
                 this.accionEnCurso = "";
             }
         },
+        /**
+         * Envía la aceptación o el rechazo del presupuesto al backend.
+         * @param {string} respuesta Decisión del cliente sobre el presupuesto.
+         * @returns {Promise<void>}
+         */
         async responderPresupuesto(respuesta) {
             if (this.accionEnCurso || !this.solicitud) {
                 return;
@@ -315,6 +366,10 @@ const app = Vue.createApp({
                 this.accionEnCurso = "";
             }
         },
+        /**
+         * Descarga el presupuesto y lo presenta como archivo PDF al usuario.
+         * @returns {Promise<void>}
+         */
         async descargarPresupuesto() {
             if (this.accionEnCurso || !this.solicitud) {
                 return;

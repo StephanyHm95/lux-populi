@@ -8,6 +8,10 @@ const camposParametros = [
 ];
 const tiposConcepto = ["casa", "edificio", "ambos"];
 
+/**
+ * Crea los valores iniciales para el formulario de un concepto.
+ * @returns {{nombre: string, precio: string, aplicaA: string, soloPlana: boolean}}
+ */
 function crearFormularioConceptoVacio() {
     return {
         nombre: "",
@@ -18,6 +22,7 @@ function crearFormularioConceptoVacio() {
 }
 
 const app = Vue.createApp({
+    /** @returns {Object} Estado de configuración de parámetros y conceptos. */
     data() {
         return {
             usuario: null,
@@ -48,17 +53,24 @@ const app = Vue.createApp({
         };
     },
     computed: {
+        /** @returns {number|string|null} Identificador o estado de la acción activa. */
         conceptoEnCurso() {
             return this.eliminandoConceptoId
                 || (this.guardandoConcepto ? "guardando" : null);
         }
     },
+    /** Comprueba el rol y carga los parámetros y conceptos del presupuesto. */
     created() {
         this.inicializar();
     },
     methods: {
         enlacePagina,
         formatearEuros,
+        /**
+         * Convierte el alcance del concepto en una etiqueta para la interfaz.
+         * @param {string} aplicaA Alcance configurado para el concepto.
+         * @returns {string} Etiqueta legible o valor original.
+         */
         etiquetaAplicaA(aplicaA) {
             return {
                 casa: "Casa",
@@ -66,6 +78,11 @@ const app = Vue.createApp({
                 ambos: "Ambos"
             }[aplicaA] || aplicaA;
         },
+        /**
+         * Valida la estructura y los valores de los parámetros recibidos de la API.
+         * @param {*} datos Respuesta que se desea validar.
+         * @returns {boolean} `true` si contiene todos los parámetros válidos.
+         */
         validarRespuestaParametros(datos) {
             return datos !== null
                 && typeof datos === "object"
@@ -75,6 +92,11 @@ const app = Vue.createApp({
                     && datos[campo] > 0
                 ));
         },
+        /**
+         * Comprueba que cada concepto recibido respete el contrato de la API.
+         * @param {*} conceptos Lista que se desea validar.
+         * @returns {boolean} `true` si todos los conceptos son válidos.
+         */
         validarRespuestaConceptos(conceptos) {
             return Array.isArray(conceptos)
                 && conceptos.every(concepto => (
@@ -89,6 +111,10 @@ const app = Vue.createApp({
                     && typeof concepto.soloPlana === "boolean"
                 ));
         },
+        /**
+         * Comprueba el acceso administrativo y carga los datos de presupuesto.
+         * @returns {Promise<void>}
+         */
         async inicializar() {
             try {
                 this.usuario = await obtenerUsuario();
@@ -127,6 +153,10 @@ const app = Vue.createApp({
                 this.cargandoConceptos = false;
             }
         },
+        /**
+         * Consulta y valida los parámetros económicos actuales.
+         * @returns {Promise<void>}
+         */
         async cargarParametros() {
             this.errorParametrosCarga = "";
             this.cargandoParametros = true;
@@ -149,6 +179,10 @@ const app = Vue.createApp({
                 this.cargandoParametros = false;
             }
         },
+        /**
+         * Consulta y valida la lista actual de conceptos de presupuesto.
+         * @returns {Promise<void>}
+         */
         async cargarConceptos() {
             this.cargandoConceptos = true;
             this.errorConceptosCarga = "";
@@ -171,14 +205,31 @@ const app = Vue.createApp({
                 this.cargandoConceptos = false;
             }
         },
+        /**
+         * Limpia el error de un parámetro editado.
+         * @param {string} campo Nombre del parámetro.
+         * @returns {void}
+         */
         limpiarErrorParametro(campo) {
             delete this.erroresParametros[campo];
             this.errorGeneral = "";
         },
+        /**
+         * Limpia el error de un campo del concepto editado.
+         * @param {string} campo Nombre del campo.
+         * @returns {void}
+         */
         limpiarErrorConcepto(campo) {
             delete this.erroresConcepto[campo];
             this.errorGeneral = "";
         },
+        /**
+         * Asigna el error de API al formulario indicado o al mensaje general.
+         * @param {Error} error Error devuelto por la API.
+         * @param {Object} erroresFormulario Errores reactivos del formulario.
+         * @param {string} mensajeAlternativo Texto usado si la respuesta no aporta un error.
+         * @returns {void}
+         */
         aplicarErrorApi(error, erroresFormulario, mensajeAlternativo) {
             const mensaje = error.response?.data?.error
                 || error.message
@@ -191,6 +242,10 @@ const app = Vue.createApp({
                 this.errorGeneral = mensaje;
             }
         },
+        /**
+         * Valida los parámetros económicos introducidos en el formulario.
+         * @returns {boolean} `true` si todos los parámetros son positivos.
+         */
         validarParametros() {
             this.erroresParametros = {};
             for (const campo of camposParametros) {
@@ -205,6 +260,10 @@ const app = Vue.createApp({
             }
             return Object.keys(this.erroresParametros).length === 0;
         },
+        /**
+         * Guarda los parámetros económicos validados.
+         * @returns {Promise<void>}
+         */
         async guardarParametros() {
             if (this.guardandoParametros || !this.validarParametros()) {
                 return;
@@ -229,6 +288,7 @@ const app = Vue.createApp({
                 this.guardandoParametros = false;
             }
         },
+        /** Prepara un formulario vacío para crear un concepto nuevo. */
         iniciarAltaConcepto() {
             this.conceptoEditandoId = null;
             this.formularioConcepto = crearFormularioConceptoVacio();
@@ -237,6 +297,11 @@ const app = Vue.createApp({
             this.mensajeExito = "";
             this.mostrarFormularioConcepto = true;
         },
+        /**
+         * Carga en el formulario los valores de un concepto existente.
+         * @param {Object} concepto Concepto que se editará.
+         * @returns {void}
+         */
         iniciarEdicionConcepto(concepto) {
             this.conceptoEditandoId = concepto.id;
             this.formularioConcepto = {
@@ -250,12 +315,17 @@ const app = Vue.createApp({
             this.mensajeExito = "";
             this.mostrarFormularioConcepto = true;
         },
+        /** Cierra la edición y restablece los valores del formulario de concepto. */
         cancelarEdicionConcepto() {
             this.mostrarFormularioConcepto = false;
             this.conceptoEditandoId = null;
             this.formularioConcepto = crearFormularioConceptoVacio();
             this.erroresConcepto = {};
         },
+        /**
+         * Valida los campos editables del concepto actual.
+         * @returns {boolean} `true` si el formulario del concepto es válido.
+         */
         validarConcepto() {
             this.erroresConcepto = {};
             const { nombre, precio, aplicaA, soloPlana } = this.formularioConcepto;
@@ -278,6 +348,12 @@ const app = Vue.createApp({
             }
             return Object.keys(this.erroresConcepto).length === 0;
         },
+        /**
+         * Comprueba que el concepto recibido coincida con el formato y el ID esperado.
+         * @param {*} concepto Concepto devuelto por la API.
+         * @param {number|null} idEsperado ID que debe conservar el concepto al editar.
+         * @returns {*} `true` si la respuesta es válida; un valor falsy si no lo es.
+         */
         validarConceptoRespuesta(concepto, idEsperado) {
             return concepto
                 && Number.isInteger(concepto.id)
@@ -289,6 +365,10 @@ const app = Vue.createApp({
                 && tiposConcepto.includes(concepto.aplicaA)
                 && typeof concepto.soloPlana === "boolean";
         },
+        /**
+         * Crea o actualiza el concepto según el estado del formulario.
+         * @returns {Promise<void>}
+         */
         async guardarConcepto() {
             if (this.guardandoConcepto || !this.validarConcepto()) {
                 return;
@@ -330,6 +410,11 @@ const app = Vue.createApp({
                 this.guardandoConcepto = false;
             }
         },
+        /**
+         * Elimina un concepto tras pedir confirmación al administrador.
+         * @param {Object} concepto Concepto que se desea eliminar.
+         * @returns {Promise<void>}
+         */
         async eliminarConcepto(concepto) {
             if (
                 this.conceptoEnCurso

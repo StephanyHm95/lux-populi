@@ -1,9 +1,22 @@
-// Ruta 5: Crear simulación
+
+/**
+ * Envía los datos de entrada y solicita una nueva simulación solar (Ruta 5).
+ * @param {Object} datos Datos del formulario de la calculadora.
+ * @returns {Promise<Object>} Resultado devuelto por la API.
+ */
 async function crearSimulacion(datos) {
     const respuesta = await api.post("/simulaciones", datos);
     return respuesta.data;
 }
 
+/**
+ * Guarda en sessionStorage el resultado y los datos de entrada necesarios
+ * para recuperar la simulación desde el área privada.
+ * @param {Object} resultado Resultado de la simulación, con un identificador entero.
+ * @param {Object} datosFormulario Datos de entrada de la calculadora.
+ * @returns {void}
+ * @throws {Error} Si la respuesta de la simulación no incluye un identificador válido.
+ */
 function guardarSimulacionParaRegistro(resultado, datosFormulario) {
     if (!resultado || !Number.isInteger(resultado.id)) {
         throw new Error("La respuesta de la simulación no tiene un identificador válido.");
@@ -22,6 +35,12 @@ function guardarSimulacionParaRegistro(resultado, datosFormulario) {
     );
 }
 
+/**
+ * Recupera y valida el contexto de una simulación guardada en esta pestaña.
+ * @param {number} id Identificador de la simulación.
+ * @returns {Object|null} Contexto de simulación o `null` si no existe.
+ * @throws {Error} Si el contenido almacenado no se puede leer o validar.
+ */
 function obtenerSimulacionParaRegistro(id) {
     const almacenada = sessionStorage.getItem(`lux-populi-simulacion-${id}`);
     if (!almacenada) {
@@ -55,23 +74,3 @@ function obtenerSimulacionParaRegistro(id) {
 }
  
 
-/* 
-// Mock ruta 5
-async function crearSimulacion(datos) {
-    return {
-        id: 15,
-        provincia: {
-            codigo: "08",
-            nombre: "Barcelona"
-        },
-        panelesFinales: 5,
-        potenciaInstalada: 2.25,
-        produccionAnual: 3508,
-        radiacionAnual: 1962,
-        coste: 3925,
-        ahorroAnual: 416,
-        amortizacion: 9.4,
-        produccionMensual: [231, 242, 309, 319, 354, 355, 368, 350, 297, 257, 215, 212]
-    };
-}
-*/
