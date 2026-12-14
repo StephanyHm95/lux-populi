@@ -1,39 +1,61 @@
-# Calculadora y solicitudes
+# Estado del backend
 
-## Lo que ya funciona
+Revisado el 14/12/2026 para la entrega T5.
 
-| Ruta | Para que sirve |
+El backend de cuentas, calculadora, calendario, solicitudes y presupuestos está en `main`. El 14 de diciembre se corrigieron cuatro fallos de sesión, validación y guardado, y se comprobó el envío de una solicitud mediante Ethereal con datos ficticios.
+
+## Funciones disponibles
+
+| Rutas | Para qué sirven |
 | --- | --- |
-| 5 · POST /api/simulaciones | Calcular el ahorro de una casa o edificio y guardar el resultado |
-| 16 · POST /api/solicitudes | Pedir una visita y reservar un hueco de la misma provincia |
-| 17 · GET /api/solicitudes/mia | Consultar la solicitud mas reciente del cliente |
-| 18 · PUT /api/solicitudes/:id/franja | Cambiar el hueco de una solicitud propia |
-| 19 · PUT /api/solicitudes/:id/cancelar | Cancelar la solicitud y liberar el hueco |
-| 20 · PUT /api/solicitudes/:id/respuesta | Aceptar o rechazar un presupuesto |
-| 21 · GET /api/solicitudes/:id/presupuesto | Descargar el PDF propio o consultarlo como admin |
-| 22 · GET /api/gestion/solicitudes | Listar las solicitudes y filtrar por provincia o estado |
-| 23 · GET /api/gestion/solicitudes/:id | Consultar el detalle y las acciones permitidas |
-| 24 · POST /api/gestion/solicitudes/:id/enviar | Enviar los datos de la visita al instalador |
-| 25 · POST /api/gestion/solicitudes/:id/presupuesto | Subir el PDF y dejar el presupuesto disponible para el cliente |
+| 1–4 · `/api/auth` | Crear cuenta, iniciar y cerrar sesión y consultar el usuario conectado |
+| 5 · `POST /api/simulaciones` | Calcular el ahorro de una casa o edificio y guardar el resultado |
+| 6–7 · `/api/parametros` | Consultar y guardar los cuatro parámetros económicos, como administrador |
+| 8–11 · `/api/conceptos` | Gestionar los conceptos del presupuesto, como administrador |
+| 12–15 · `/api/franjas` | Consultar huecos libres y gestionar el calendario |
+| 16–20 · `/api/solicitudes` | Pedir una visita, consultar la solicitud propia, cambiarla, cancelarla y responder al presupuesto |
+| 21 · `GET /api/solicitudes/:id/presupuesto` | Descargar el PDF propio o consultarlo como administrador |
+| 22–23 · `/api/gestion/solicitudes` | Listar y consultar las solicitudes, como administrador |
+| 24 · `POST /api/gestion/solicitudes/:id/enviar` | Enviar los datos de la visita al instalador |
+| 25 · `POST /api/gestion/solicitudes/:id/presupuesto` | Subir el PDF y dejar el presupuesto disponible para el cliente |
+| 27 · `GET /api/provincias` | Consultar las provincias |
 
-La ruta 5 es publica. Las rutas de solicitudes necesitan la sesion del cliente.
-El administrador tambien puede usar la ruta 19, segun los estados del contrato.
-El frontend recibe los nombres y los formatos del contrato definitivo.
+La calculadora, las provincias y los huecos libres son públicos. Las acciones del cliente comprueban su sesión y la propiedad de la solicitud. Las rutas administrativas exigen el rol `admin`.
 
-## Que hace cada archivo
+## Qué hace cada parte
 
-- `backend/servicios/pvgis.js`: busca los 12 meses guardados. Si faltan datos, los pide a PVGIS. Comprueba la respuesta y guarda el total anual y los meses juntos. Si ya estaban guardados, funciona sin llamar a la API.
-- `backend/calculo.js`: hace las cuentas de casa y edificio con los precios de la base de datos. Tiene en cuenta el espacio del tejado, los conceptos aplicables y el limite de compensacion. Redondea al final.
-- `backend/rutas/simulaciones.js`: comprueba el formulario, busca la provincia por el codigo postal, llama a los archivos anteriores y guarda la simulacion.
-- `backend/rutas/solicitudes.js`: comprueba quien ha iniciado sesion, a quien pertenece la solicitud y si su estado permite el cambio.
+- `backend/servicios/pvgis.js` busca los datos anuales y los doce meses de una provincia. Si faltan, consulta PVGIS, valida la respuesta y guarda los datos juntos.
+- `backend/calculo.js` realiza las cuentas de casa o edificio con los precios de la base de datos. Tiene en cuenta el tejado, los conceptos aplicables y el límite de compensación.
+- `backend/rutas/simulaciones.js` valida el formulario, identifica la provincia y guarda el cálculo.
+- `backend/rutas/solicitudes.js` controla las reservas, los permisos, los estados y la descarga del PDF.
+- `backend/rutas/gestion.js` reúne las consultas administrativas, el envío al instalador y la subida del presupuesto.
+- `backend/servicios/email.js` prepara el correo con los datos de la visita y lo entrega al servidor SMTP configurado.
 
-Una transaccion es un grupo de cambios que se guardan juntos. Por ejemplo, reservar el hueco y crear la solicitud. Si falla algo, `rollback` deshace ese grupo; `commit` confirma que ha ido bien. `finally` devuelve la conexion al terminar.
+Las operaciones que necesitan varios cambios usan transacciones: se guardan todos juntos o se deshacen si falla algún paso. Los bloqueos de filas evitan que dos peticiones reserven el mismo hueco, envíen la misma solicitud a la vez o suban dos presupuestos para una sola solicitud.
 
-`FOR UPDATE` hace que una segunda peticion espere mientras se modifica esa fila. Junto con la comprobacion de `ocupada`, evita que dos clientes reserven el mismo hueco o que un cliente cree dos solicitudes activas a la vez.
+## Correcciones del 14 de diciembre
+
+El commit `3420379` añadió estas correcciones:
+
+- El login crea una sesión nueva después de comprobar la contraseña. La cookie anterior deja de dar acceso, también al cambiar de cliente a administrador.
+- Los cuatro parámetros económicos se validan entre `0.0001` y `999999.9999` y se guardan en una sola transacción. Si falla el segundo valor, el primero tampoco queda cambiado.
+- Las consultas y altas de franjas rechazan códigos provinciales que no sean cadenas de dos cifras entre `01` y `52`.
+- Las altas de franjas de una misma provincia se comprueban por turno. Dos peticiones simultáneas con horarios solapados solo pueden guardar una franja.
+
+El commit `ac76466` añadió `scripts/comprobar-correo.js`, que revisa la configuración SMTP sin enviar mensajes.
+
+## Reglas de las solicitudes
+
+- Un cliente puede tener una solicitud activa: `solicitada`, `enviada` o `presupuesto_enviado`.
+- Cada simulación solo puede usarse en una solicitud, aunque después se cancele.
+- La franja y la dirección deben corresponder a la provincia de la simulación.
+- El cliente solo puede cambiar o cancelar una solicitud `solicitada` si faltan más de dos horas para la visita.
+- El administrador puede cancelar una solicitud `solicitada` o `enviada`.
+- El cliente acepta o rechaza su presupuesto cuando la solicitud está en `presupuesto_enviado`.
 
 ## Ejemplo de la calculadora
 
-POST `/api/simulaciones`, con JSON:
+`POST /api/simulaciones`, con JSON:
 
 ```json
 {
@@ -45,37 +67,28 @@ POST `/api/simulaciones`, con JSON:
 }
 ```
 
-Devuelve 201 con el id de la simulacion, provincia, paneles, potencia, produccion anual y mensual, coste, ahorro y amortizacion. Los datos de PVGIS se piden para 1 kWp, perdidas del 14 %, inclinacion de 35 grados y orientacion sur, segun la [documentacion oficial de PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/using-pvgis-5/api-non-interactive-service_en).
+Devuelve `201` con el identificador de la simulación y los resultados de producción, coste, ahorro y amortización. La consulta del servicio a PVGIS usa 1 kWp, pérdidas del 14 %, inclinación de 35 grados y orientación sur.
 
-Para un edificio se envian `numViviendas`, `consumoVivienda` e `incluirZonasComunes`. Si esta ultima es true, tambien `consumoZonasComunes`. Los datos que no corresponden al tipo elegido se guardan a null.
+Para un edificio se envían `numViviendas`, `consumoVivienda` e `incluirZonasComunes`. Si se incluyen las zonas comunes, también se envía `consumoZonasComunes`.
 
-## Reglas de las solicitudes
+## Comprobaciones realizadas
 
-- Una solicitud activa por cliente: solicitada, enviada o presupuesto_enviado.
-- Cada simulacion solo puede usarse en una solicitud, aunque luego se cancele.
-- El hueco y la direccion deben ser de la provincia de la simulacion.
-- El cliente solo cambia o cancela si esta solicitada y faltan mas de dos horas.
-- El admin puede cancelar si esta solicitada o enviada.
-- Se acepta o rechaza solo si hay un presupuesto pendiente y la solicitud pertenece al cliente.
+El 14/12/2026 pasaron las 39 pruebas existentes y los diez casos nuevos de cierre. El contador de Node suma 50 resultados porque también incluye los bloques que agrupan las pruebas.
 
-## Pruebas
+Desde la raíz del repositorio:
 
-`npm test` comprueba el calculo de casa y edificio con ejemplos conocidos.
-
-`npm run test:backend` comprueba las rutas con MySQL local y las variables del `.env`. Necesita permiso para crear una base de datos de pruebas. Crea una base temporal con el prefijo `luxpopuli_pruebas_` y la elimina al terminar; no modifica los datos de la base del proyecto. Prueba sesiones, campos incorrectos, permisos, estados, reservas simultaneas y fallos de PVGIS. Usa respuestas de prueba de PVGIS para poder repetirse sin internet.
-
-Para comprobar tambien la llamada real a PVGIS, en PowerShell:
-
-```powershell
-$env:PRUEBA_PVGIS_REAL = "1"
-npm run test:backend
-Remove-Item Env:PRUEBA_PVGIS_REAL
+```sh
+node --test tests/calculo.test.js tests/backend.test.js tests/consultas.test.js tests/gestion.test.js tests/cierre-backend.test.js
 ```
 
-## Correo y presupuestos
+Las pruebas con base de datos necesitan MySQL local y permisos para crear y eliminar sus bases temporales. Las de correo y PDF usan un servidor SMTP local y carpetas temporales. La prueba de cierre también crea triggers temporales para provocar un error de guardado y comprobar dos altas simultáneas.
 
-El correo de las visitas (BE 06) se subió el 23/11/2026 en el commit `d1dc653` y se unió a `main` el 03/12/2026. Lo hecho y lo probado está en [servicio-correo.md](servicio-correo.md).
+Además, se comprobó con Ethereal el recorrido de la API: inicio de sesión, alta de franja, simulación, solicitud y envío al instalador. Se capturó un mensaje ficticio y la solicitud quedó `enviada`. Los detalles están en [servicio-correo.md](servicio-correo.md).
 
-Las rutas 21 a 23 se subieron el 24/11/2026 en el commit `f5bbde8`. Este cambio añade las rutas 24 y 25, sus pruebas y el guardado de los PDF al reiniciar la web. Los pasos para configurarlas y probarlas están en [correo-y-presupuestos.md](correo-y-presupuestos.md).
+## Alcance de esta revisión
 
-El backend está unido a `main` y sus 39 pruebas pasaron el 03/12/2026. Queda configurar el correo de la web y que el equipo del frontend conecte las pantallas que aún usan datos de ejemplo. Los archivos del frontend se conservan como estaban.
+La demostración usa Ethereal y no entrega correo a personas. Un envío a un buzón real necesitaría la cuenta SMTP elegida y su propia comprobación. Las pruebas automáticas de cálculo usan respuestas preparadas de PVGIS; esta revisión no acredita una consulta nueva a su servicio real. Tampoco se ha comprobado aquí el despliegue ni la conservación de archivos en Docker.
+
+El chatbot pertenece a su integración aparte. `backend/rutas/chat.js` no implementa esa función en el arranque local con `npm start`.
+
+Para instalar y ejecutar el backend, consulta [backend/README.md](../backend/README.md). El funcionamiento de las rutas 21–25 se explica en [consultas-y-presupuestos.md](consultas-y-presupuestos.md) y [correo-y-presupuestos.md](correo-y-presupuestos.md).

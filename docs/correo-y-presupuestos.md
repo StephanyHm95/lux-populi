@@ -1,87 +1,76 @@
-# Correo y presupuestos
+# Envío de solicitudes y presupuestos
 
-El correo de las visitas (BE 06) se subió el 23/11/2026 a `backend/gestion-pendiente`, en el commit `d1dc653`, con lo necesario para enviarlo y probarlo. Está explicado en [servicio-correo.md](servicio-correo.md). La descarga y las consultas de las rutas 21 a 23 están descritas en [consultas-y-presupuestos.md](consultas-y-presupuestos.md). Este documento explica también el envío al instalador y la subida del presupuesto, rutas 24 y 25.
+Revisado el 14/12/2026. Las rutas 21–25 están en `main`. El correo se ha comprobado con Ethereal para la demostración y los PDF se han probado con MySQL y archivos temporales locales.
 
 ## Archivos
 
-| Archivo | Para que sirve |
+| Archivo | Para qué sirve |
 | --- | --- |
 | `backend/servicios/email.js` | Preparar y enviar el correo con los datos de la visita |
-| `backend/servicios/presupuestos.js` | Indicar la carpeta privada y comprobar los nombres de los PDF |
-| `backend/rutas/solicitudes.js` | Incluye la ruta 21 para descargar el PDF |
-| `backend/rutas/gestion.js` | Incluye las rutas 22 a 25 para el administrador |
-| `package.json` y `package-lock.json` | Incluyen Nodemailer para el correo y Multer para recibir el PDF |
-| `compose.yaml` | Conserva los PDF en un volumen de Docker |
+| `backend/servicios/presupuestos.js` | Resolver la carpeta privada y validar los nombres de los PDF |
+| `backend/rutas/solicitudes.js` | Gestionar las solicitudes del cliente y la descarga del PDF |
+| `backend/rutas/gestion.js` | Consultar las solicitudes, enviarlas al instalador y subir el presupuesto |
+| `scripts/comprobar-correo.js` | Comprobar la configuración SMTP local sin enviar mensajes |
+| `scripts/probar-correo.js` | Capturar un mensaje ficticio con una cuenta temporal de Ethereal |
 
-## Configurar el correo
+## Enviar una solicitud al instalador
 
-Anade estas variables a tu `.env` con los datos del servidor de correo elegido:
+La ruta `POST /api/gestion/solicitudes/:id/enviar` exige una sesión de administrador. Recibe JSON con el campo `emailInstalador`:
 
-```dotenv
-SMTP_HOST=smtp.ethereal.email
-SMTP_PUERTO=587
-SMTP_SEGURO=false
-SMTP_USUARIO=tu_usuario_de_prueba
-SMTP_CONTRASENA=tu_contrasena_de_prueba
-EMAIL_EMPRESA=correo_de_tu_cuenta_de_prueba
+```json
+{
+  "emailInstalador": "instalador@example.test"
+}
 ```
 
-Este ejemplo es para [Ethereal](https://nodemailer.com/guides/testing-with-ethereal), un servicio que captura los mensajes de prueba sin entregarlos a destinatarios reales. Hay que sustituir los valores de ejemplo por los de una cuenta de prueba. Para otro proveedor, usa sus datos SMTP. El puerto 465 normalmente usa `SMTP_SEGURO=true`; el 587 usa `false` y puede negociar el cifrado mediante STARTTLS.
+Esta dirección es de ejemplo para la demostración. La ruta comprueba el identificador, la dirección de correo y que la solicitud siga en `solicitada`. Bloquea la solicitud mientras envía para evitar dos envíos simultáneos de la misma visita.
 
-La configuracion sigue las opciones de [Nodemailer](https://nodemailer.com/smtp). El remitente y la direccion de respuesta son `EMAIL_EMPRESA`. Las credenciales no se incluyen en las respuestas de la API.
+Cuando el SMTP acepta el mensaje, guarda el email del instalador, cambia el estado a `enviada` y responde `200`. Si el servicio de correo falla, responde `503`. Si la solicitud ya no se puede enviar, responde `409`.
 
-Para hacer una prueba independiente con una cuenta temporal de Ethereal:
+El envío SMTP y el guardado en MySQL son operaciones distintas. Si el correo se acepta pero después falla la base de datos, no se puede retirar ese mensaje. En ese caso hay que comprobar lo ocurrido antes de repetir el envío.
 
-```powershell
-node scripts/probar-correo.js
-```
+## Correo de demostración
 
-Este comando usa datos ficticios, muestra un enlace de vista previa y no modifica tu `.env`. Necesita conexion a internet y acceso al SMTP de Ethereal.
+El `.env` del equipo de demostración contiene una cuenta de Ethereal. Sus credenciales son locales y no están en Git. La configuración necesaria, los dos comandos de comprobación y la evidencia del 14/12/2026 están en [servicio-correo.md](servicio-correo.md).
 
-Prueba realizada el 01/11/2026: [vista previa del correo ficticio capturado](https://ethereal.email/message/aue.dzHmrk-zkWMNaue.eOQz.3dURSVIAAAAAb1hxcLy-PPNOz.vl7H6IVk). Las credenciales de esa cuenta temporal no se han guardado en el proyecto.
+En la prueba de la API se creó una solicitud ficticia y se envió desde la ruta 24. Ethereal aceptó un mensaje, la API respondió `200` y la base guardó el estado `enviada`. Ethereal captura el mensaje; esta prueba no acredita entrega a un buzón real.
 
-La ruta 24 comprueba que la solicitud esta `solicitada`, envia el correo y solo entonces cambia a `enviada`. Un fallo del servicio de correo devuelve 503 y mantiene el estado anterior. La solicitud se bloquea durante el envio para evitar dos envios simultaneos.
+## Subir el presupuesto
 
-La aceptación del correo por el servidor SMTP no confirma que el destinatario lo haya leído. El envío y el guardado en MySQL son operaciones distintas: si el correo sale pero después falla la base de datos, hay que comprobar lo ocurrido antes de repetirlo.
+`POST /api/gestion/solicitudes/:id/presupuesto` exige el rol `admin` y recibe `multipart/form-data` con dos campos:
 
-## Subir y descargar PDF
+- `importe`: un valor entre `0.01` y `99999999.99`, con punto decimal y hasta dos decimales.
+- `pdf`: un único archivo PDF de hasta 5 MB.
 
-La ruta 25 recibe `multipart/form-data`, con dos campos:
+El servidor comprueba la extensión `.pdf`, el tipo `application/pdf` y la cabecera `%PDF-`. El nombre del archivo guardado lo genera con `randomUUID`; no utiliza como ruta el nombre enviado por el usuario.
 
-- `importe`: numero positivo, hasta dos decimales.
-- `pdf`: un archivo PDF de hasta 5 MB.
+Solo se permite subir un presupuesto a una solicitud `enviada` que todavía no tenga uno. Si se guarda correctamente, la solicitud pasa a `presupuesto_enviado`. Si falla el guardado, se deshacen los cambios y se intenta eliminar el archivo nuevo. La subida no envía un correo al cliente.
 
-En el frontend se usa `FormData`, como se explica en el contrato. No se pone manualmente la cabecera Content-Type: el navegador anade el separador del formulario.
+## Descargar y responder
 
-El servidor comprueba la extension, el tipo de archivo y la cabecera `%PDF-`. Crea un nombre nuevo con `randomUUID`; no utiliza el nombre enviado por el navegador para guardar el archivo. Si falla el guardado de la base de datos, deshace los cambios y elimina el archivo nuevo.
+`GET /api/solicitudes/:id/presupuesto` permite descargar el PDF al cliente propietario o al administrador. Comprueba los permisos antes de enviar el archivo. Las consultas y respuestas de error se explican en [consultas-y-presupuestos.md](consultas-y-presupuestos.md).
 
-Solo se admite un presupuesto por solicitud y la solicitud debe estar en `enviada`. Al guardarlo pasa a `presupuesto_enviado`; el cliente puede verlo, descargarlo y responder desde su área. Esta subida no envía un correo al cliente.
+El cliente responde mediante `PUT /api/solicitudes/:id/respuesta`, con `respuesta` igual a `aceptado` o `rechazado`. Solo puede hacerlo sobre su solicitud cuando está en `presupuesto_enviado`.
 
-Los PDF se guardan en `uploads/presupuestos`, fuera de las carpetas publicas e ignorados por Git. La ruta 21 comprueba la sesion y la propiedad antes de descargarlos. Un cliente no puede descargar el PDF de otro. Se puede cambiar la carpeta con `CARPETA_PRESUPUESTOS`, usando siempre una carpeta privada.
+## Dónde se conservan los PDF
 
-Docker usa el volumen `presupuestos` para conservarlos al recrear el contenedor. El volumen no sustituye a una copia de seguridad. Esta configuracion todavia debe comprobarse al desplegar.
+La ubicación predeterminada es `uploads/presupuestos`, fuera de la carpeta pública e ignorada por Git. Se puede definir otra ubicación con `CARPETA_PRESUPUESTOS`; debe ser una carpeta privada en la que el proceso Node pueda escribir.
+
+La prueba de conservación abre otro proceso Node con la misma base y carpeta temporales. Tras volver a iniciar sesión, descarga el PDF y compara su contenido con el original. Esto comprueba la conservación local después de reiniciar Node.
+
+`compose.yaml` declara el volumen `presupuestos`, pero su conservación en un despliegue Docker no se ha comprobado en esta revisión.
 
 ## Pruebas
 
-```powershell
-npm test
-npm run test:backend
+Desde la raíz del repositorio:
+
+```sh
 node --test tests/consultas.test.js
 npm run test:gestion
 ```
 
-Las pruebas de gestion usan una base de datos temporal, una carpeta temporal para los PDF y un SMTP local que captura los correos en memoria. No envian correos a nadie ni modifican los datos de la base del proyecto.
+Estas pruebas usan las credenciales MySQL del `.env`, exigen un servidor local y crean sus propias bases temporales. Las de PDF crean también carpetas temporales. Las pruebas de gestión capturan el correo en un SMTP local; no lo envían a personas ni utilizan la cuenta SMTP de la demostración.
 
-El 25/11/2026 pasaron las 39 pruebas de cálculo, solicitudes, consultas y gestión sobre el código preparado para subir.
+Se comprueban los permisos, los filtros, el detalle, las descargas, el correo aceptado o rechazado, los cambios de estado y las validaciones del importe y del PDF. También se comprueban envíos y subidas simultáneos, fallos de guardado, limpieza del archivo y conservación al reiniciar Node.
 
-Comprueban el correo aceptado y rechazado, los permisos, los estados, el importe, el tipo de PDF y el límite de tamaño. También comprueban que dos peticiones simultáneas no crean dos presupuestos y que un fallo de guardado no deja un archivo nuevo suelto, incluso si falla la operación de deshacer los cambios.
-
-La prueba de conservación cierra el servidor de prueba y abre un proceso nuevo de Node con la misma base y carpeta temporales. Tras iniciar sesión de nuevo, descarga el PDF ya guardado y compara su contenido. Esto comprueba la conservación local; queda comprobar el volumen de Docker al desplegar.
-
-## Integración
-
-El envío necesita la configuración SMTP y el servicio de correo. La subida necesita Multer y una carpeta privada para guardar los PDF. Las rutas de gestión se protegen con el rol `admin`.
-
-El backend se unió a `main` el 03/12/2026 y pasó sus 39 pruebas. La ruta 21 corresponde a BE 05 (issue 30), el servicio de correo a BE 06 (issue 31) y las cuatro rutas del administrador a BE 07 (issue 32).
-
-Los archivos del frontend se conservan como estaban. Queda que su equipo conecte las pantallas con estas rutas, configurar el correo del entorno y comprobar el recorrido completo.
+El 14/12/2026 pasaron las 39 pruebas existentes y los diez casos nuevos de cierre: 50 resultados en el contador de Node, que incluye los bloques de agrupación. La orden para ejecutar todo el conjunto está en [backend/README.md](../backend/README.md).

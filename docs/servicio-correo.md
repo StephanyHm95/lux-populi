@@ -1,36 +1,64 @@
 # BE 06 · Correo de las visitas
 
-Actualizado el 25/11/2026.
+Revisado el 14/12/2026.
 
-`backend/servicios/email.js` envía al instalador los datos del cliente, la dirección, el horario de visita y el cálculo de la instalación. Las respuestas llegan al correo de la empresa.
+`backend/servicios/email.js` prepara el correo al instalador con los datos del cliente, la dirección, la franja de visita y el resumen de la simulación. El remitente y la dirección para responder son `EMAIL_EMPRESA`.
 
-## Para usarlo
+La ruta 24 llama a este servicio. Si el servidor SMTP acepta el correo, la solicitud pasa de `solicitada` a `enviada`. Si el servicio de correo falla, la API devuelve `503` y no confirma ese cambio de estado.
 
-Pon estos datos en `.env`, sustituyendo los ejemplos por los de tu cuenta de correo:
+## Configuración de la demostración
+
+En el equipo de demostración se ha configurado una cuenta de Ethereal en el `.env` local. Ethereal captura los mensajes y permite verlos sin entregarlos a destinatarios reales. Esa configuración y sus credenciales no se suben a Git.
+
+En otra copia del proyecto hay que añadir las variables a su propio `.env`, junto a las de base de datos y sesión. Estos valores son marcadores que deben sustituirse:
 
 ```dotenv
 SMTP_HOST=smtp.ethereal.email
 SMTP_PUERTO=587
 SMTP_SEGURO=false
-SMTP_USUARIO=tu_usuario_de_prueba
-SMTP_CONTRASENA=tu_contrasena_de_prueba
-EMAIL_EMPRESA=correo_de_tu_cuenta_de_prueba
+SMTP_USUARIO=SUSTITUYE_POR_EL_USUARIO_DE_ETHEREAL
+SMTP_CONTRASENA=SUSTITUYE_POR_LA_CONTRASENA_DE_ETHEREAL
+EMAIL_EMPRESA=SUSTITUYE_POR_EL_EMAIL_DE_LA_CUENTA
 ```
 
-## Qué se probó
+Si el servidor exige autenticación, usuario y contraseña deben estar definidos juntos. `EMAIL_EMPRESA` debe tener formato de correo. Para otros servidores hay que utilizar el host, puerto y cifrado indicados por su proveedor. El servicio toma el puerto 465 como conexión cifrada desde el principio cuando `SMTP_SEGURO` no está definido; también admite `true` o `false` explícitos.
 
-El 23/11/2026 se comprobó en este ordenador que el correo lleva los datos correctos y que avisa si la dirección, la configuración o el envío fallan. No se enviaron correos reales. También pasaron las cinco pruebas de cálculo.
+Después de cambiar `.env`, hay que reiniciar el servidor Node para que cargue los nuevos valores.
 
-El 25/11/2026 se probó también el envío desde la ruta 24, con correo capturado en el ordenador. Se comprobaron los permisos, los fallos de envío y dos peticiones a la vez.
+## Dos comprobaciones distintas
 
-Para una prueba opcional con Ethereal, que permite ver el correo sin enviarlo a nadie:
+Ejecuta estos comandos desde la raíz de la copia local del repositorio, donde está `package.json`.
 
-```powershell
+```sh
+node scripts/comprobar-correo.js
+```
+
+Este comando carga el `.env` del proyecto, valida las variables y comprueba la conexión SMTP y la autenticación cuando está configurada. No envía mensajes ni muestra contraseñas. Un resultado correcto no confirma por sí solo la entrega de correo ni la aceptación de un remitente concreto.
+
+```sh
 node scripts/probar-correo.js
 ```
 
-El comando usa datos ficticios y no cambia `.env`. Esta vez no se repitió la prueba con Ethereal.
+Este segundo comando crea una cuenta temporal de Ethereal aparte y la utiliza para capturar un mensaje ficticio. Muestra un enlace de vista previa. No utiliza las credenciales del `.env`, no las guarda y no comprueba la cuenta que esté configurada para la web.
 
-## Qué falta
+## Qué se comprobó el 14 de diciembre
 
-La ruta 24 ya llama a este servicio para enviar la solicitud al instalador. El código se unió a `main` el 03/12/2026. Falta configurar el correo de la web y comprobarlo desde las pantallas cuando el equipo del frontend las conecte.
+La conexión SMTP de la configuración local pasó la comprobación sin envío. Después se probó la ruta 24 con SMTP real de Ethereal y una base temporal, usando solo datos ficticios.
+
+| Paso de la API | Resultado |
+| --- | --- |
+| Inicio de sesión del administrador y del cliente | `200` |
+| Creación de la franja, simulación y solicitud | `201` |
+| Envío de la solicitud al instalador | `200` |
+| Mensajes aceptados por Ethereal | 1 |
+| Estado final guardado en la base de datos | `enviada` |
+
+El mensaje iba dirigido a `instalador@example.test`. Se puede consultar la [vista previa de la prueba con datos ficticios](https://ethereal.email/message/ax-oJqsKMKzyXcUWax-ojctEX3gckEkhAAAAASvgauQba2AAtaqa1TpfxZU).
+
+La evidencia local está en `Preparación/correo-backend-14dic/evidencia.json`, fuera del repositorio. Registra el resultado y la eliminación de la base temporal, el cierre de conexiones y la restauración del entorno de la prueba.
+
+Las pruebas automáticas de gestión comprueban además permisos, rechazo del correo y peticiones simultáneas con un SMTP local que captura los mensajes. Sus pasos están en [correo-y-presupuestos.md](correo-y-presupuestos.md).
+
+## Límite del resultado
+
+El correo queda preparado y comprobado para la demostración con Ethereal. No se ha comprobado la entrega a un buzón real ni un recorrido manual completo desde el navegador. Si se decide usar correo real, habrá que configurar esa cuenta y comprobar un envío autorizado con ella.
