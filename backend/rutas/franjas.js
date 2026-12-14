@@ -18,6 +18,9 @@ router.get("/libres", async (req, res) => {
     if (!codigo) {
       return res.status(400).json({ error: "Falta la provincia", campo: "provincia" });
     }
+    if (typeof codigo !== "string" || !/^(0[1-9]|[1-4][0-9]|5[0-2])$/.test(codigo)) {
+      return res.status(400).json({ error: "Elige una provincia válida", campo: "provincia" });
+    }
 
     // Libres y que todavía no han empezado, de esa provincia
     const [filas] = await db.query(
@@ -28,7 +31,7 @@ router.get("/libres", async (req, res) => {
          AND f.ocupada = FALSE
          AND TIMESTAMP(f.fecha, f.hora_inicio) > NOW()
        ORDER BY f.fecha, f.hora_inicio`,
-      [String(codigo)]
+      [codigo]
     );
     res.json(filas);
   } catch (error) {
@@ -46,9 +49,12 @@ router.get("/", requiereRol("admin"), async (req, res) => {
     const condiciones = [];
     const valores = [];
     if (ver === "proximas") condiciones.push("f.fecha >= CURDATE()");
-    if (req.query.provincia) {
+    if (req.query.provincia !== undefined) {
+      if (typeof req.query.provincia !== "string" || !/^(0[1-9]|[1-4][0-9]|5[0-2])$/.test(req.query.provincia)) {
+        return res.status(400).json({ error: "Elige una provincia válida", campo: "provincia" });
+      }
       condiciones.push("p.codigo = ?");
-      valores.push(String(req.query.provincia));
+      valores.push(req.query.provincia);
     }
     const where = condiciones.length ? "WHERE " + condiciones.join(" AND ") : "";
 
@@ -96,12 +102,16 @@ router.get("/", requiereRol("admin"), async (req, res) => {
 
 // Ruta 14. POST /api/franjas: crea un hueco (solo admin)
 router.post("/", requiereRol("admin"), async (req, res) => {
+  let conexion;
   try {
     const { provincia, fecha, horaInicio, horaFin } = req.body || {};
 
     // Validaciones, en este orden
     if (typeof provincia !== "string" || provincia === "") {
       return res.status(400).json({ error: "Falta la provincia", campo: "provincia" });
+    }
+    if (!/^(0[1-9]|[1-4][0-9]|5[0-2])$/.test(provincia)) {
+      return res.status(400).json({ error: "Elige una provincia válida", campo: "provincia" });
     }
     if (typeof fecha !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
       return res.status(400).json({ error: "La fecha tiene que ser AAAA-MM-DD", campo: "fecha" });
@@ -131,31 +141,36 @@ router.post("/", requiereRol("admin"), async (req, res) => {
     }
 
     // Buscar la provincia por su código
-    const [provincias] = await db.query(
-      "SELECT id, nombre FROM provincia WHERE codigo = ?",
+    conexion = await db.getConnection();
+    await conexion.beginTransaction();
+    const [provincias] = await conexion.query(
+      "SELECT id, nombre FROM provincia WHERE codigo = ? FOR UPDATE",
       [provincia]
     );
     if (provincias.length === 0) {
+      await conexion.rollback();
       return res.status(400).json({ error: "Esa provincia no existe", campo: "provincia" });
     }
     const provinciaId = provincias[0].id;
 
     // ¿Se pisa con otro hueco de la misma provincia y día?
     // Se pisan si uno empieza antes de que acabe el otro y acaba después de que empiece.
-    const [solapes] = await db.query(
+    const [solapes] = await conexion.query(
       `SELECT COUNT(*) AS total FROM franja
        WHERE provincia_id = ? AND fecha = ?
          AND hora_inicio < ? AND hora_fin > ?`,
       [provinciaId, fecha, horaFin, horaInicio]
     );
     if (solapes[0].total > 0) {
+      await conexion.rollback();
       return res.status(409).json({ error: "Se solapa con otro hueco" });
     }
 
-    const [resultado] = await db.query(
+    const [resultado] = await conexion.query(
       "INSERT INTO franja (provincia_id, fecha, hora_inicio, hora_fin) VALUES (?, ?, ?, ?)",
       [provinciaId, fecha, horaInicio, horaFin]
     );
+    await conexion.commit();
 
     res.status(201).json({
       id: resultado.insertId,
@@ -166,8 +181,20 @@ router.post("/", requiereRol("admin"), async (req, res) => {
       provincia: provincias[0].nombre,
     });
   } catch (error) {
+    if (conexion) {
+      try {
+        await conexion.rollback();
+      } catch (errorRollback) {
+        console.error(errorRollback);
+      }
+    }
+    if (error.code === "ER_LOCK_DEADLOCK" || error.code === "ER_LOCK_WAIT_TIMEOUT") {
+      return res.status(409).json({ error: "Se está modificando el calendario. Inténtalo de nuevo" });
+    }
     console.error(error);
     res.status(500).json({ error: "Error del servidor" });
+  } finally {
+    if (conexion) conexion.release();
   }
 });
 

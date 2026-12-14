@@ -265,15 +265,21 @@ router.post("/login", async (req, res) => {
             return res.status(401).json({ error: "Email o contraseña incorrectos" });
         }
 
-        //guardar el usario en la sesion    
-        req.session.usuario = {
-            id: usuario.id,
-            nombre: usuario.nombre,
-            rol: usuario.rol
-        };
+        // Crear una sesión nueva antes de guardar el usuario.
+        req.session.regenerate((error) => {
+            if (error) {
+                return res.status(500).json({ error: "No se pudo iniciar sesión. Inténtalo de nuevo." });
+            }
 
-        //Responder
-        res.status(200).json(req.session.usuario);
+            req.session.usuario = {
+                id: usuario.id,
+                nombre: usuario.nombre,
+                rol: usuario.rol
+            };
+
+            //Responder
+            res.status(200).json(req.session.usuario);
+        });
 
     } catch (error) {
         console.error(error);

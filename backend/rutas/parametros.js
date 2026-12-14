@@ -14,8 +14,8 @@ const NOMBRES = {
 
 // Lee las 4 filas de la tabla y las junta en un solo objeto.
 // La usan las dos rutas, para no repetir código.
-async function leerParametros() {
-  const [filas] = await db.query("SELECT clave, valor FROM parametro");
+async function leerParametros(conexion = db) {
+  const [filas] = await conexion.query("SELECT clave, valor FROM parametro");
   const resultado = {};
   for (const fila of filas) {
     const nombreJson = NOMBRES[fila.clave];
@@ -37,6 +37,8 @@ router.get("/", requiereRol("admin"), async (req, res) => {
 
 // Ruta 7. PUT /api/parametros: guarda los 4 parámetros (solo admin)
 router.put("/", requiereRol("admin"), async (req, res) => {
+  let conexion;
+  let transaccionAbierta = false;
   try {
     // Recogemos los datos que llegan en el json
     const datos = req.body || {};
@@ -50,21 +52,46 @@ router.put("/", requiereRol("admin"), async (req, res) => {
           campo: nombreJson,
         });
       }
+      if (valor < 0.0001 || valor > 999999.9999) {
+        return res.status(400).json({
+          error: "Tiene que ser un número entre 0.0001 y 999999.9999",
+          campo: nombreJson,
+        });
+      }
     }
+
+    conexion = await db.getConnection();
+    await conexion.beginTransaction();
+    transaccionAbierta = true;
 
     // Un UPDATE por cada parámetro
     for (const [clave, nombreJson] of Object.entries(NOMBRES)) {
-      await db.query("UPDATE parametro SET valor = ? WHERE clave = ?", [
+      await conexion.query("UPDATE parametro SET valor = ? WHERE clave = ?", [
         datos[nombreJson],
         clave,
       ]);
     }
 
     // Se vuelven a leer de la base de datos y se responden
-    res.json(await leerParametros());
+    const parametros = await leerParametros(conexion);
+    if (Object.keys(parametros).length !== Object.keys(NOMBRES).length) {
+      throw new Error("Faltan parámetros del cálculo en la base de datos");
+    }
+    await conexion.commit();
+    transaccionAbierta = false;
+    res.json(parametros);
   } catch (error) {
+    if (transaccionAbierta) {
+      try {
+        await conexion.rollback();
+      } catch (errorRollback) {
+        console.error(errorRollback);
+      }
+    }
     console.error(error);
     res.status(500).json({ error: "Error del servidor" });
+  } finally {
+    if (conexion) conexion.release();
   }
 });
 module.exports = router;
