@@ -1,5 +1,6 @@
 console.log("registro.js cargado correctamente.");
 const app = Vue.createApp({
+    /** @returns {Object} Estado de sesión, simulación y formularios de registro. */
     data() {
         return {
             // Identifican la simulación y el código postal recibidos en la URL.
@@ -35,15 +36,19 @@ const app = Vue.createApp({
     },
     computed: {
         // Derivan el estado de sesión y el acceso al formulario de los datos del usuario.
+        /** @returns {boolean} Si hay un usuario autenticado. */
         haySesion() {
             return !!this.usuario;
         },
+        /** @returns {boolean} Si el usuario autenticado es administrador. */
         esAdmin() {
             return this.usuario?.rol === "admin";
         },
+        /** @returns {boolean} Si hay un identificador de simulación válido. */
         tieneSimulacion() {
             return Number.isInteger(this.simulacionId) && this.simulacionId > 0;
         },
+        /** @returns {string} Enlace al inicio de sesión con el contexto de la simulación. */
         enlaceLogin() {
             if (!this.tieneSimulacion) {
                 return enlacePagina("login");
@@ -57,12 +62,17 @@ const app = Vue.createApp({
             return `${enlacePagina("login")}?${parametros}`;
         }
     },
+    /** Carga la sesión, valida la simulación de retorno y consulta las franjas disponibles. */
     created() {
         this.inicializar();
     },
     methods: {
         enlacePagina,
         formatearFranja,
+        /**
+         * Inicializa el formulario con los parámetros de la URL y el estado de sesión.
+         * @returns {Promise<void>}
+         */
         async inicializar() {
             try {
                 // Recupera la simulación opcional desde la URL.
@@ -117,6 +127,10 @@ const app = Vue.createApp({
                 this.cargando = false;
             }
         },
+        /**
+         * Consulta las franjas disponibles para la provincia de la simulación.
+         * @returns {Promise<void>}
+         */
         async cargarFranjas() {
             this.cargandoFranjas = true;
             try {
@@ -136,6 +150,10 @@ const app = Vue.createApp({
                 this.cargandoFranjas = false;
             }
         },
+        /**
+         * Vuelve a consultar las franjas y muestra cualquier error al usuario.
+         * @returns {Promise<void>}
+         */
         async volverAConsultarFranjas() {
             this.errorGeneral = "";
             try {
@@ -146,11 +164,20 @@ const app = Vue.createApp({
                     || "No se pudieron consultar los huecos. Inténtalo de nuevo.";
             }
         },
+        /**
+         * Limpia el error de un campo editado y el mensaje general.
+         * @param {string} campo Nombre del campo.
+         * @returns {void}
+         */
         limpiarError(campo) {
             // Quita el error del campo editado y limpia el mensaje general anterior.
             delete this.errores[campo];
             this.errorGeneral = "";
         },
+        /**
+         * Valida los datos personales cuando todavía no hay una sesión iniciada.
+         * @returns {void}
+         */
         validarDatosPersonales() {
             // Los datos de cuenta solo se piden a quienes todavía no han iniciado sesión.
             if (!this.haySesion) {
@@ -179,12 +206,20 @@ const app = Vue.createApp({
                 }
             }
         },
+        /**
+         * Valida los campos de cuenta y devuelve si se puede registrar sin solicitud.
+         * @returns {boolean} `true` si no quedan errores de validación.
+         */
         validarSoloCuenta() {
             this.errores = {};
             this.errorGeneral = "";
             this.validarDatosPersonales();
             return Object.keys(this.errores).length === 0;
         },
+        /**
+         * Registra al cliente y actualiza la sesión local con la respuesta.
+         * @returns {Promise<void>}
+         */
         async registrarCuentaApi() {
             const usuario = await crearCuentaCliente({
                 nombre: this.formulario.nombre.trim(),
@@ -210,6 +245,10 @@ const app = Vue.createApp({
                 detail: usuario
             }));
         },
+        /**
+         * Crea una cuenta sin iniciar una solicitud de visita.
+         * @returns {Promise<void>}
+         */
         async crearCuentaSinSolicitud() {
             if (this.enviando || this.haySesion || !this.validarSoloCuenta()) {
                 return;
@@ -230,9 +269,14 @@ const app = Vue.createApp({
                 this.enviando = false;
             }
         },
+        /** Muestra el formulario para crear una cuenta sin solicitar una visita. */
         mostrarRegistroSinSolicitud() {
             this.mostrarFormularioCuentaSinSolicitud = true;
         },
+        /**
+         * Valida la dirección y que el código postal pertenezca a la provincia simulada.
+         * @returns {void}
+         */
         validarDireccion() {
             // Comprueba la dirección y que el código postal corresponda a la provincia simulada.
             const { formulario } = this;
@@ -250,6 +294,10 @@ const app = Vue.createApp({
                 this.errores.codigoPostal = "El código postal debe ser de la misma provincia que la simulación.";
             }
         },
+        /**
+         * Comprueba que se haya elegido una franja y aceptado el envío de datos.
+         * @returns {void}
+         */
         validarSolicitud() {
             // La cita y el consentimiento para enviar datos son necesarios en todos los casos.
             if (!this.formulario.franjaId) {
@@ -260,6 +308,10 @@ const app = Vue.createApp({
                 this.errores.aceptaEnvioDatos = "Debes aceptar el envío de tus datos al instalador.";
             }
         },
+        /**
+         * Ejecuta todas las validaciones del formulario de solicitud.
+         * @returns {boolean} `true` si el formulario está completo y es válido.
+         */
         validarFormulario() {
             this.errores = {};
             this.errorGeneral = "";
@@ -270,6 +322,11 @@ const app = Vue.createApp({
             this.validarSolicitud();
             return Object.keys(this.errores).length === 0;
         },
+        /**
+         * Muestra los errores de API como errores de campo o mensaje general.
+         * @param {Error} error Error devuelto por la API.
+         * @returns {void}
+         */
         aplicarErrorApi(error) {
             // Asocia los errores de campo del backend al formulario; los demás se muestran en general.
             const mensaje = error.response?.data?.error
@@ -283,6 +340,10 @@ const app = Vue.createApp({
                 this.errorGeneral = mensaje;
             }
         },
+        /**
+         * Registra al cliente si hace falta y crea la solicitud de visita.
+         * @returns {Promise<void>}
+         */
         async enviarSolicitud() {
             // Evita envíos duplicados y no continúa si la validación local falla.
             if (this.enviando || this.solicitudCreada || !this.validarFormulario()) {

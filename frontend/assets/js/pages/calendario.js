@@ -10,6 +10,7 @@ const estadosCalendario = [
 ];
 
 const app = Vue.createApp({
+    /** @returns {Object} Estado del calendario, filtros y formulario de franjas. */
     data() {
         return {
             usuario: null,
@@ -37,6 +38,7 @@ const app = Vue.createApp({
         };
     },
     computed: {
+        /** @returns {string} Fecha mínima permitida para crear una franja. */
         fechaMinima() {
             const hoy = new Date();
             const mes = String(hoy.getMonth() + 1).padStart(2, "0");
@@ -44,12 +46,18 @@ const app = Vue.createApp({
             return `${hoy.getFullYear()}-${mes}-${dia}`;
         }
     },
+    /** Comprueba el rol y carga las provincias y las franjas del calendario. */
     created() {
         this.inicializar();
     },
     methods: {
         enlacePagina,
         formatearFranja,
+        /**
+         * Devuelve la etiqueta visible asociada a un estado de solicitud.
+         * @param {string} estado Estado de la solicitud.
+         * @returns {string} Etiqueta traducida o el valor original.
+         */
         etiquetaEstado(estado) {
             return {
                 solicitada: "Solicitada",
@@ -60,6 +68,10 @@ const app = Vue.createApp({
                 cancelada: "Cancelada"
             }[estado] || estado;
         },
+        /**
+         * Valida el acceso administrativo y carga los datos iniciales del calendario.
+         * @returns {Promise<void>}
+         */
         async inicializar() {
             try {
                 this.usuario = await obtenerUsuario();
@@ -108,6 +120,10 @@ const app = Vue.createApp({
                 this.cargando = false;
             }
         },
+        /**
+         * Consulta y valida las franjas aplicando los filtros actuales.
+         * @returns {Promise<void>}
+         */
         async cargarFranjas() {
             const idCarga = ++this.idCargaLista;
             this.errorGeneral = "";
@@ -158,10 +174,20 @@ const app = Vue.createApp({
                 }
             }
         },
+        /**
+         * Aplica los filtros seleccionados y recarga el calendario.
+         * @returns {Promise<void>}
+         */
         aplicarFiltros() {
             this.mensajeExito = "";
             return this.cargarFranjas();
         },
+        /**
+         * Actualiza un filtro a partir de un evento del formulario.
+         * @param {string} campo Filtro que se modifica.
+         * @param {Event} evento Evento que contiene el nuevo valor.
+         * @returns {Promise<void>}
+         */
         actualizarFiltro(campo, evento) {
             if (campo === "ver") {
                 this.filtros.ver = evento.target.value;
@@ -170,6 +196,7 @@ const app = Vue.createApp({
             }
             return this.aplicarFiltros();
         },
+        /** Prepara y muestra el formulario para crear una franja. */
         iniciarNuevoHueco() {
             this.formulario = {
                 provincia: "",
@@ -183,6 +210,7 @@ const app = Vue.createApp({
             this.mostrarFormularioNuevoHueco = true;
             this.$nextTick(() => this.$refs.provinciaHueco?.focus());
         },
+        /** Oculta el formulario de creación y restablece sus valores. */
         cancelarNuevoHueco() {
             this.mostrarFormularioNuevoHueco = false;
             this.formulario = {
@@ -194,10 +222,19 @@ const app = Vue.createApp({
             this.errores = {};
             this.$nextTick(() => this.$refs.botonCrearHueco?.focus());
         },
+        /**
+         * Limpia el error de un campo editado y el mensaje general.
+         * @param {string} campo Nombre del campo.
+         * @returns {void}
+         */
         limpiarError(campo) {
             delete this.errores[campo];
             this.errorGeneral = "";
         },
+        /**
+         * Valida provincia, fecha y horas del formulario de nueva franja.
+         * @returns {boolean} `true` si todos los campos son válidos.
+         */
         validarFormulario() {
             this.errores = {};
             this.errorGeneral = "";
@@ -245,6 +282,11 @@ const app = Vue.createApp({
 
             return Object.keys(this.errores).length === 0;
         },
+        /**
+         * Asigna el error de API al campo correspondiente o al mensaje general.
+         * @param {Error} error Error devuelto por la API.
+         * @returns {void}
+         */
         aplicarErrorApi(error) {
             const mensaje = error.response?.data?.error
                 || error.message
@@ -257,6 +299,10 @@ const app = Vue.createApp({
                 this.errorGeneral = mensaje;
             }
         },
+        /**
+         * Crea una franja y actualiza el calendario tras confirmar la operación.
+         * @returns {Promise<void>}
+         */
         async crearFranja() {
             if (this.enviando || !this.validarFormulario()) {
                 return;
@@ -301,6 +347,11 @@ const app = Vue.createApp({
                 this.enviando = false;
             }
         },
+        /**
+         * Elimina una franja libre tras solicitar confirmación.
+         * @param {Object} franja Franja que se desea eliminar.
+         * @returns {Promise<void>}
+         */
         async eliminarFranja(franja) {
             if (
                 this.eliminandoId !== null

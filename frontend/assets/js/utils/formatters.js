@@ -2,10 +2,21 @@
  * Este archivo reúne funciones para dar formato a los valores que se muestran
  * en la interfaz
  */
+
+/**
+ * Formatea un importe como euros usando la configuración regional española.
+ * @param {number} valor Importe que se mostrará.
+ * @returns {string} Importe formateado con el símbolo de euro.
+ */
 function formatearEuros(valor) {
     return `${formatearNumero(valor)} €`;
 }
 
+/**
+ * Formatea un número con separadores y hasta dos decimales.
+ * @param {number} valor Número que se mostrará.
+ * @returns {string} Número formateado para la interfaz.
+ */
 function formatearNumero(valor) {
     return new Intl.NumberFormat("es-ES", {
         useGrouping: "always",
@@ -13,7 +24,11 @@ function formatearNumero(valor) {
     }).format(valor);
 }
 
-// Formatea una franja horaria en el formato "Lun 01/01 · 10:00–12:00"
+/**
+ * Presenta una franja en el formato «Lun 01/01 · 10:00–12:00».
+ * @param {Object} franja Fecha, hora de inicio y hora de fin opcional.
+ * @returns {string} Fecha y horario legibles.
+ */
 function formatearFranja(franja) {
     const [anio, mes, dia] = franja.fecha.split("-").map(Number);
     const fecha = new Date(anio, mes - 1, dia, 12)

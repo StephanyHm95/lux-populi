@@ -1,6 +1,7 @@
 // Componente reutilizable del asistente de ayuda.
 const ChatComponent = {
   // Cada instancia mantiene el chat en memoria; al recargar la página se reinicia.
+  /** @returns {Object} Estado inicial del chat. */
   data() {
     return {
       abierto: false,
@@ -12,6 +13,7 @@ const ChatComponent = {
       observadorContenido: null
     };
   },
+  /** Registra los listeners de desplazamiento y observa el tamaño del contenido. */
   mounted() {
     window.addEventListener("scroll", this.actualizarPosicionFooter, { passive: true });
     window.addEventListener("resize", this.actualizarPosicionFooter);
@@ -27,12 +29,17 @@ const ChatComponent = {
       }
     });
   },
+  /** Libera los listeners y el observador al desmontar el componente. */
   beforeUnmount() {
     window.removeEventListener("scroll", this.actualizarPosicionFooter);
     window.removeEventListener("resize", this.actualizarPosicionFooter);
     this.observadorContenido?.disconnect();
   },
   methods: {
+    /**
+     * Recalcula la separación del chat respecto al pie de página.
+     * @returns {void}
+     */
     actualizarPosicionFooter() {
       const footer = document.querySelector(".lp-footer");
       if (!footer) {
@@ -42,7 +49,11 @@ const ChatComponent = {
       const { top } = footer.getBoundingClientRect();
       this.desplazamientoFooter = Math.max(0, window.innerHeight - top);
     },
-    // Valida el mensaje y envía a la API el texto junto con el historial reciente.
+   
+    /**
+     * Envía el mensaje actual y añade la respuesta del asistente al historial.
+     * @returns {Promise<void>}
+     */
     async enviarMensaje() {
       const texto = this.mensaje.trim();
       // Evita enviar mensajes vacíos o duplicar peticiones mientras hay una pendiente.

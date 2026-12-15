@@ -4,6 +4,7 @@ const mesesProduccion = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago",
 
 // Crea la aplicación Vue y define el estado y las acciones de la calculadora.
 const app = Vue.createApp({
+    /** @returns {Object} Estado del formulario, los resultados y el gráfico. */
     data() {
         return {
             // Las variables de Vue se mantienen actualizadas automáticamente con los campos HTML mediante v-model.
@@ -28,13 +29,16 @@ const app = Vue.createApp({
     },
     computed: {
         // Indican qué campos específicos mostrar según el tipo de instalación seleccionado.
+        /** @returns {boolean} Si la instalación seleccionada es una casa. */
         esCasa() {
             return this.formulario.tipoInstalacion === "casa";
         },
+        /** @returns {boolean} Si la instalación seleccionada es un edificio. */
         esEdificio() {
             return this.formulario.tipoInstalacion === "edificio";
         },
         // Construye el enlace para pasar la simulación y cp a la página de registro.
+        /** @returns {string} Enlace al registro con el identificador de simulación. */
         enlaceRegistro() {
             if (!this.resultado) {
                 return "#";
@@ -47,7 +51,8 @@ const app = Vue.createApp({
 
             return `${enlacePagina("registro")}?${parametros}`;
         },
-        // Descripción del gráfico para las tecnologías de asistencia que se actualiza con los datos de la simulación.
+
+        /** @returns {string} Descripción accesible de la producción mensual. */
         etiquetaGraficoProduccion() {
             if (!this.resultado?.produccionMensual) {
                 return "Gráfico de barras con la producción solar estimada de enero a diciembre";
@@ -61,6 +66,7 @@ const app = Vue.createApp({
         }
     },
     watch: {
+        /** Redibuja el gráfico cuando cambian los resultados de la simulación. */
         resultado() {
             // Actualiza el gráfico cada vez que cambia el resultado de la simulación.
             // Espera a que Vue renderice el canvas antes de buscarlo en el DOM.
@@ -70,11 +76,20 @@ const app = Vue.createApp({
     methods: {
         formatearNumero,
         formatearEuros,
-        // Elimina el error de un campo cuando el usuario vuelve a editarlo.
+   
+        /**
+         * Limpia el error asociado al campo modificado.
+         * @param {string} campo Nombre del campo.
+         * @returns {void}
+         */
         limpiarError(campo) {
             delete this.errores[campo];
         },
-        // Dibuja el gráfico de barras en el elemento <canvas>.
+      
+        /**
+         * Renderiza la producción mensual de la simulación en el gráfico.
+         * @returns {void}
+         */
         dibujarGraficoProduccion() {
             if (this.graficoProduccion) {
                 this.graficoProduccion.destroy();
@@ -136,6 +151,10 @@ const app = Vue.createApp({
                 }
             }));
         },
+        /**
+         * Valida el formulario, solicita una simulación y guarda su contexto local.
+         * @returns {Promise<void>}
+         */
         async calcular() {
             // Descarta los resultados y errores anteriores antes de validar una nueva consulta.
             this.resultado = null;
