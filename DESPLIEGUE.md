@@ -5,8 +5,7 @@
 En Ubuntu, Debian o Linux Mint, desde la raíz del repositorio:
 
 ```bash
-chmod +x despliegue.sh
-./despliegue.sh
+curl -fsSL https://raw.githubusercontent.com/StephanyHm95/lux-populi/main/despliegue.sh -o /tmp/despliegue-luxpopuli.sh && bash /tmp/despliegue-luxpopuli.sh
 ```
 
 El script actualiza los paquetes, instala Docker y Docker Compose si hacen falta, crea `.env` solo si no existe, construye la imagen de la aplicación y levanta los servicios con Docker Compose.
