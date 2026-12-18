@@ -306,7 +306,7 @@ CREATE TABLE `usuario` (
 
 LOCK TABLES `usuario` WRITE;
 /*!40000 ALTER TABLE `usuario` DISABLE KEYS */;
-INSERT INTO `usuario` VALUES (1,'Admin','Lux Populi','admin@luxpopuli.es','600000001','$2b$10$xSfoIrlVwjttzx33lZNJluDD9MmStyl8CcRhHZjZVtDF70cvfUQdy','admin','2026-10-21 19:56:35');
+INSERT INTO `usuario` VALUES (1,'Admin','Lux Populi','admin@luxpopuli.es','600000001','$2y$12$ptiTfwnHlXAExwSNOeygau/ujeFZ8U4En9Mgu/v00K35sxKmCmiDw','admin','2026-10-21 19:56:35');
 /*!40000 ALTER TABLE `usuario` ENABLE KEYS */;
 UNLOCK TABLES;
 
